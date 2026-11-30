@@ -5,6 +5,7 @@ import { applyEpisodeNormalizationToPayload } from './episode-normalization.js'
 import { mergeYearFieldsIntoPayload, resolveYearPolicy, type YearFieldsPolicy } from '../lib/year-import.js'
 import { isAbsentMarker, isBlankValue } from '../lib/absent-data.js'
 import { normalizeExcelDateCells, normalizeExcelTimeFractionCells } from '../lib/excel-time.js'
+import { applyDurataDaOrari } from '../lib/durata-da-orari.js'
 import {
   applyTransform as applySharedTransform,
   isKnownTransform,
@@ -210,6 +211,7 @@ function buildProgrammazionePayload(
     snapshot.kind === 'apply_existing' ? snapshot.mapping.year_fields : null,
   )
   mergeYearFieldsIntoPayload(payload, row, yearPolicy)
+  applyDurataDaOrari(payload)
 
   return payload as ProgrammazioneImportPayload
 }

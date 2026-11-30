@@ -26,6 +26,7 @@ import {
 } from '@/features/programmazioni/services/programmazioni-upload-worker.service'
 import { getErrorMessage, notifyError } from '@/shared/lib/toast'
 import { getIndividuazioneRuntimeMode } from '@/features/campagne-individuazione/services/campagne-individuazione.service'
+import { applyDurataDaOrari } from '@/features/programmazioni/utils/durata-da-orari'
 
 type ImportRow = Record<string, unknown>
 type UploadProgressMap = Record<string, { done: number; total: number }>
@@ -295,6 +296,10 @@ export function useProgrammazioniUpload({
         emittenteName: (campagna as { emittente?: { nome?: string } }).emittente?.nome ?? null,
       }
       const buildAll = (rows: ImportRow[]): ProgrammazionePayload[] => {
+        // Durata mancante: fine − inizio (stessa regola del worker).
+        return buildPayloads(rows).map(payload => applyDurataDaOrari(payload as unknown as Record<string, unknown>) as unknown as ProgrammazionePayload)
+      }
+      const buildPayloads = (rows: ImportRow[]): ProgrammazionePayload[] => {
         if (uploadDecision.kind === 'apply_existing') {
           return applyMapping(
             rows,

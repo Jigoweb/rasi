@@ -276,6 +276,9 @@ export const DATA_HEALTH_PRESETS: Record<DataHealthPreset, Record<DataHealthFiel
   lineare: {
     ...DEFAULT_FIELD_STATUS,
     data_trasmissione: 'required',
+    // Serve per i minuti del file AGCOM (riunione 30/11/2026). Se manca, in
+    // import si calcola da ora di inizio e fine.
+    durata_minuti: 'required',
     ora_inizio: 'recommended',
     canale: 'recommended',
   },

@@ -27,6 +27,7 @@ describe('copie server delle trasformazioni import', () => {
     ['src/features/programmazioni/utils/transforms.ts', 'server/src/lib/transforms.ts'],
     ['src/features/programmazioni/utils/year-parse.ts', 'server/src/lib/year-parse.ts'],
     ['src/features/programmazioni/utils/excel-time.ts', 'server/src/lib/excel-time.ts'],
+    ['src/features/programmazioni/utils/durata-da-orari.ts', 'server/src/lib/durata-da-orari.ts'],
   ])('%s e %s sono identiche', (app, server) => {
     expect(normalize(server)).toBe(normalize(app))
   })

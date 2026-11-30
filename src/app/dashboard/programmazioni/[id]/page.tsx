@@ -348,7 +348,27 @@ export default function CampagnaDettaglioPage() {
       case 'tipo':
         return row.tipo_trasmissione || row.tipo || '-'
       case 'durata_minuti':
-        return row.durata_minuti != null ? `${row.durata_minuti} min` : '-'
+        if (row.durata_minuti == null) {
+          return (
+            <Badge
+              variant="outline"
+              className="border-amber-300 bg-amber-50 text-amber-800"
+              title="Durata non presente nel file e non ricavabile dagli orari"
+            >
+              Mancante
+            </Badge>
+          )
+        }
+        return (
+          <div className="leading-tight">
+            <div>{row.durata_minuti} min</div>
+            {row.metadati_trasmissione?.durata_da_orari === true && (
+              <div className="text-xs text-muted-foreground" title="Calcolata da ora di fine meno ora di inizio">
+                da orari
+              </div>
+            )}
+          </div>
+        )
       case 'titolo_episodio':
         return row.titolo_episodio || '-'
       case 'titolo_episodio_originale':

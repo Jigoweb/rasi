@@ -7,6 +7,9 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useParams, useRouter } from 'next/navigation'
 import { EliminaOperaDialog } from '@/features/opere/components/elimina-opera-dialog'
+import { CountryMultiSelect } from '@/shared/components/ui/country-multi-select'
+import { usePaesiIso } from '@/shared/hooks/usePaesiIso'
+import { normalizeCodiciPaese } from '@/shared/lib/paesi'
 import Link from 'next/link'
 import { Database } from '@/shared/lib/supabase'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
@@ -56,6 +59,7 @@ export default function OperaDetailPage() {
   const operaId = params.id as string
   const { isAdmin, userRole, canValidateOpere, canReadBancaDati, isStaff } = useAuth()
   const router = useRouter()
+  const paesiIso = usePaesiIso()
   const [showEliminaOperaDialog, setShowEliminaOperaDialog] = useState(false)
 
   const [opera, setOpera] = useState<Opera | null>(null)
@@ -954,6 +958,7 @@ export default function OperaDetailPage() {
         return Number.isNaN(n) ? undefined : n
       }),
     regista: z.string().optional().or(z.literal('')),
+    paesi_produzione: z.array(z.string()).optional(),
     codice_isan: z.string().optional().or(z.literal('')),
     imdb_tconst: z.string().optional(),
     stato_validazione: z.enum(['da_validare', 'validato']).optional(),
@@ -970,6 +975,7 @@ export default function OperaDetailPage() {
       alias_titoli: Array.isArray(opera?.alias_titoli) ? opera.alias_titoli.join(', ') : '',
       anno_produzione: opera?.anno_produzione ?? undefined,
       regista: Array.isArray(opera?.regista) ? opera.regista.join(', ') : '',
+      paesi_produzione: normalizeCodiciPaese(opera?.paesi_produzione ?? []),
       codice_isan: opera?.codice_isan || '',
       imdb_tconst: opera?.imdb_tconst || '',
       stato_validazione: (opera?.stato_validazione as 'da_validare' | 'validato') || 'da_validare',
@@ -987,6 +993,7 @@ export default function OperaDetailPage() {
         alias_titoli: Array.isArray(opera.alias_titoli) ? opera.alias_titoli.join(', ') : '',
         anno_produzione: opera.anno_produzione ?? undefined,
         regista: Array.isArray(opera.regista) ? opera.regista.join(', ') : '',
+        paesi_produzione: normalizeCodiciPaese(opera.paesi_produzione ?? []),
         codice_isan: opera.codice_isan || '',
         imdb_tconst: opera.imdb_tconst || '',
         stato_validazione: (opera.stato_validazione as 'da_validare' | 'validato') || 'da_validare',
@@ -1046,6 +1053,7 @@ export default function OperaDetailPage() {
     const registaArray = values.regista
       ? values.regista.split(',').map(s => s.trim()).filter(Boolean)
       : null
+    const paesiProduzione = normalizeCodiciPaese(values.paesi_produzione ?? [])
     const payload = {
       codice_opera: values.codice_opera || opera?.codice_opera || null,
       titolo: values.titolo,
@@ -1055,6 +1063,7 @@ export default function OperaDetailPage() {
       alias_titoli: aliasArray && aliasArray.length > 0 ? aliasArray : null,
       anno_produzione: values.anno_produzione ?? null,
       regista: registaArray && registaArray.length > 0 ? registaArray : null,
+      paesi_produzione: paesiProduzione.length > 0 ? paesiProduzione : null,
       codice_isan: values.codice_isan || null,
       imdb_tconst: values.imdb_tconst || null,
       stato_validazione: values.stato_validazione || 'da_validare',
@@ -1128,6 +1137,19 @@ export default function OperaDetailPage() {
             </DropdownMenuContent>
           </DropdownMenu>
           {getStatoValidazioneBadge(opera.stato_validazione)}
+          {/* In cima con le altre azioni: sulle opere con molti episodi o
+              partecipazioni il fondo pagina è lontano (riunione 30/11). */}
+          {isStaff && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+              onClick={() => setShowEliminaOperaDialog(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Elimina opera
+            </Button>
+          )}
         </div>
       </div>
 
@@ -1172,6 +1194,15 @@ export default function OperaDetailPage() {
                     ? `${opera.anno_produzione}–${opera.anno_produzione_fine}`
                     : opera.anno_produzione
                   : <span className="text-muted-foreground font-normal">—</span>}
+              </dd>
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Paese di produzione</dt>
+              <dd className="text-sm font-medium font-mono">
+                {Array.isArray(opera.paesi_produzione) && opera.paesi_produzione.length > 0
+                  ? opera.paesi_produzione.join('/')
+                  : <span className="font-sans text-muted-foreground font-normal">Non indicato</span>}
               </dd>
             </div>
 
@@ -1735,24 +1766,6 @@ export default function OperaDetailPage() {
         linkArtisti={canReadBancaDati}
       />
 
-      {/* Zona eliminazione: in fondo alla scheda opera (staff) */}
-      {isStaff && (
-        <Card className="border-red-200">
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-medium text-red-700">Elimina opera</p>
-              <p className="text-sm text-muted-foreground">
-                Rimuove l&apos;opera dalla banca dati con episodi, alias, cast esterno e partecipazioni.
-              </p>
-            </div>
-            <Button variant="destructive" onClick={() => setShowEliminaOperaDialog(true)}>
-              <Trash2 className="h-4 w-4 mr-2" />
-              Elimina opera
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
       <EliminaOperaDialog
         opera={opera}
         open={showEliminaOperaDialog}
@@ -2031,6 +2044,25 @@ export default function OperaDetailPage() {
                         <Input {...field} value={field.value || ''} placeholder="es. Francis Ford Coppola" />
                       </FormControl>
                       <p className="text-xs text-muted-foreground">Per più registi, separa con virgola</p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="paesi_produzione"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Paese di produzione</FormLabel>
+                      <FormControl>
+                        <CountryMultiSelect
+                          options={paesiIso}
+                          selected={field.value ?? []}
+                          onChange={field.onChange}
+                          placeholder="Seleziona paesi (ISO a tre lettere)..."
+                        />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">Usato nel file AGCOM (es. ITA/FRA)</p>
                       <FormMessage />
                     </FormItem>
                   )}

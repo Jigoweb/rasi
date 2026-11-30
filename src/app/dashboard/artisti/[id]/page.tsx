@@ -505,6 +505,17 @@ export default function ArtistaProfiloPage() {
                 Modifica
               </Button>
             )}
+            {isAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                onClick={() => setShowEliminaArtistaDialog(true)}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Elimina
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -1000,24 +1011,6 @@ export default function ArtistaProfiloPage() {
           )}
         </CardContent>
       </Card>
-
-      {/* Zona eliminazione: in fondo alla scheda, solo amministratori */}
-      {isAdmin && (
-        <Card className="border-red-200">
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-medium text-red-700">Elimina artista</p>
-              <p className="text-sm text-muted-foreground">
-                Rimuove l&apos;artista dalla banca dati. Potrai scegliere se mantenere o eliminare le partecipazioni.
-              </p>
-            </div>
-            <Button variant="destructive" onClick={() => setShowEliminaArtistaDialog(true)}>
-              <Trash2 className="h-4 w-4 mr-2" />
-              Elimina artista
-            </Button>
-          </CardContent>
-        </Card>
-      )}
 
       <EliminaArtistaDialog
         artista={artista}
