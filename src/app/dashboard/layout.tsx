@@ -24,7 +24,8 @@ import {
   Shield,
   Globe,
   History,
-  ClipboardCheck
+  ClipboardCheck,
+  ListMusic
 } from 'lucide-react'
 import { contaOpereDaApprovare } from '@/features/approvazioni/services/approvazioni.service'
 import Link from 'next/link'
@@ -69,6 +70,7 @@ export default function DashboardLayout({
   // Menu item per operatori e admin (chi può gestire utenti)
   const operatorMenuItems = [
     { name: 'Da approvare', href: '/dashboard/approvazioni', icon: ClipboardCheck, badge: daApprovare },
+    { name: 'Musica', href: '/dashboard/musica', icon: ListMusic },
     { name: 'Utenti', href: '/dashboard/utenti', icon: Shield },
   ]
 

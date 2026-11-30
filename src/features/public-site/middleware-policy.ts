@@ -53,6 +53,14 @@ export function resolveMiddlewareRedirect(
     ) {
       return "/dashboard";
     }
+    // Banca dati musicale (import e revisione dei lotti): solo admin e Operatore pro.
+    if (
+      pathname.startsWith("/dashboard/musica") &&
+      role !== "admin" &&
+      role !== "operatore"
+    ) {
+      return "/dashboard";
+    }
     if (pathname.startsWith("/dashboard/cms") && role !== "admin") {
       return "/dashboard";
     }
