@@ -72,6 +72,14 @@ describe("resolveMiddlewareRedirect", () => {
     expect(resolveMiddlewareRedirect("/dashboard/approvazioni", { ruolo: "tirocinante" })).toBe("/dashboard/opere");
   });
 
+  it("lets only admin and Operatore pro open the music database", () => {
+    expect(resolveMiddlewareRedirect("/dashboard/musica", { ruolo: "admin" })).toBeNull();
+    expect(resolveMiddlewareRedirect("/dashboard/musica", { ruolo: "operatore" })).toBeNull();
+    expect(resolveMiddlewareRedirect("/dashboard/musica", { ruolo: "operatore_base" })).toBe("/dashboard");
+    expect(resolveMiddlewareRedirect("/dashboard/musica", { ruolo: "readonly" })).toBe("/dashboard");
+    expect(resolveMiddlewareRedirect("/dashboard/musica", { ruolo: "artista" })).toBe("/dashboard/profilo");
+  });
+
   it("does not intercept other public routes", () => {
     expect(resolveMiddlewareRedirect("/contatti", null)).toBeNull();
     expect(resolveMiddlewareRedirect("/news/bando-rasi-2026", null)).toBeNull();
