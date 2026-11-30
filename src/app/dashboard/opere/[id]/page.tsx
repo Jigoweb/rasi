@@ -1272,7 +1272,7 @@ export default function OperaDetailPage() {
             ) : null}
           </dl>
           <div className="mt-6 pt-4 border-t flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={handleSearchImdb} disabled={!canEditThisOpera}>
                 <Search className="mr-2 h-4 w-4" />
                 Importa da OMDb
@@ -1281,6 +1281,12 @@ export default function OperaDetailPage() {
                 <Edit className="mr-2 h-4 w-4" />
                 Modifica
               </Button>
+              {isStaff && (
+                <Button variant="destructive" onClick={() => setShowEliminaOperaDialog(true)}>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Elimina opera
+                </Button>
+              )}
             </div>
             {opera.updated_at && (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -1734,24 +1740,6 @@ export default function OperaDetailPage() {
         readOnly={!canEditThisOpera}
         linkArtisti={canReadBancaDati}
       />
-
-      {/* Zona eliminazione: in fondo alla scheda opera (staff) */}
-      {isStaff && (
-        <Card className="border-red-200">
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-medium text-red-700">Elimina opera</p>
-              <p className="text-sm text-muted-foreground">
-                Rimuove l&apos;opera dalla banca dati con episodi, alias, cast esterno e partecipazioni.
-              </p>
-            </div>
-            <Button variant="destructive" onClick={() => setShowEliminaOperaDialog(true)}>
-              <Trash2 className="h-4 w-4 mr-2" />
-              Elimina opera
-            </Button>
-          </CardContent>
-        </Card>
-      )}
 
       <EliminaOperaDialog
         opera={opera}
