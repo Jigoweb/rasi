@@ -31,6 +31,7 @@ jest.mock('@/features/opere/services/opere.service', () => ({
   getEpisodiByOperaId: jest.fn(async () => ({ data: [], error: null })),
   getRuoliTipologie: jest.fn(async () => ({ data: [], error: null })),
   updatePartecipazione: jest.fn(async () => ({ error: null })),
+  updateOpera: jest.fn(async () => ({ data: null, error: null })),
 }))
 
 const operaFixture = {
@@ -47,6 +48,11 @@ beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = jest.fn()
   window.HTMLElement.prototype.hasPointerCapture = jest.fn()
   window.HTMLElement.prototype.releasePointerCapture = jest.fn()
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
 })
 
 beforeEach(() => {
@@ -55,6 +61,41 @@ beforeEach(() => {
 })
 
 describe('OperaDetailPage', () => {
+  it('mostra Non presente se il paese di produzione è vuoto', async () => {
+    render(<OperaDetailPage />)
+    const term = await screen.findByText('Paese di produzione')
+    expect(term.parentElement).toHaveTextContent('Non presente')
+  })
+
+  it('mostra il paese di produzione con nome e codice alpha-3', async () => {
+    ;(getOperaById as jest.Mock).mockResolvedValueOnce({
+      data: { ...operaFixture, paese_produzione: 'USA' },
+      error: null,
+    })
+    render(<OperaDetailPage />)
+    const term = await screen.findByText('Paese di produzione')
+    expect(term.parentElement).toHaveTextContent("Stati Uniti d'America (USA)")
+  })
+
+  it('salva il paese scelto come alpha-3', async () => {
+    const user = userEvent.setup()
+    const { updateOpera } = jest.requireMock('@/features/opere/services/opere.service') as {
+      updateOpera: jest.Mock
+    }
+    render(<OperaDetailPage />)
+    await user.click(await screen.findByRole('button', { name: /^Modifica$/ }))
+    await user.click(await screen.findByRole('combobox', { name: 'Paese di produzione' }))
+    await user.click(await screen.findByRole('option', { name: 'Italia (ITA)' }))
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+
+    await waitFor(() => {
+      expect(updateOpera).toHaveBeenCalledWith(
+        'uuid-opera',
+        expect.objectContaining({ paese_produzione: 'ITA' }),
+      )
+    })
+  })
+
   it('mostra titolo italiano e originale degli episodi', async () => {
     ;(getOperaById as jest.Mock).mockResolvedValueOnce({
       data: { ...operaFixture, tipo: 'serie_tv', has_episodes: true },

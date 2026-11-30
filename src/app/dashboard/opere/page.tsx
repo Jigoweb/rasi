@@ -31,6 +31,8 @@ import { operaHaEpisodi, TIPO_OPERA_LABELS, type TipoOpera } from '@/shared/lib/
 import { notifyError } from '@/shared/lib/toast'
 import { useAuth } from '@/shared/contexts/auth-context'
 import { canEditOpera } from '@/shared/lib/auth-permissions'
+import { CountrySelect } from '@/shared/components/ui/country-select'
+import { PAESI_PRODUZIONE, paeseProduzionePerSalvataggio } from '@/features/opere/lib/paese-produzione'
 
 type Opera = Database['public']['Tables']['opere']['Row']
 
@@ -579,6 +581,7 @@ export default function OperePage() {
         return Number.isNaN(n) ? undefined : n
       }),
     regista: z.string().optional().or(z.literal('')), // Comma-separated, will be converted to array
+    paese_produzione: z.string().optional().or(z.literal('')),
     codice_isan: z.string().optional().or(z.literal('')),
     imdb_tconst: z.string().optional().or(z.literal('')),
   })
@@ -594,6 +597,7 @@ export default function OperePage() {
       has_episodes: false,
       anno_produzione: undefined,
       regista: '',
+      paese_produzione: '',
       codice_isan: '',
       imdb_tconst: '',
     }
@@ -613,6 +617,7 @@ export default function OperePage() {
       has_episodes: false,
       anno_produzione: undefined,
       regista: '',
+      paese_produzione: '',
       codice_isan: '',
       imdb_tconst: '',
     })
@@ -633,6 +638,7 @@ export default function OperePage() {
       has_episodes: opera.has_episodes ?? (opera.tipo === 'serie_tv'),
       anno_produzione: opera.anno_produzione ?? undefined,
       regista: Array.isArray(opera.regista) ? opera.regista.join(', ') : '',
+      paese_produzione: opera.paese_produzione || '',
       codice_isan: opera.codice_isan || '',
       imdb_tconst: opera.imdb_tconst || '',
     })
@@ -656,6 +662,16 @@ export default function OperePage() {
         : null
 
       const hasEpisodes = values.has_episodes ?? (values.tipo === 'serie_tv')
+      let paeseProduzione: string | null
+      try {
+        paeseProduzione = paeseProduzionePerSalvataggio(values.paese_produzione)
+      } catch {
+        form.setError('paese_produzione', {
+          type: 'manual',
+          message: 'Usa un codice ISO di 3 lettere (es. ITA, USA, FRA).',
+        })
+        return
+      }
       const payload = {
         codice_opera: values.codice_opera || null,
         titolo: values.titolo,
@@ -665,6 +681,7 @@ export default function OperePage() {
         has_episodes: hasEpisodes,
         anno_produzione: values.anno_produzione ?? null,
         regista: registaArray && registaArray.length > 0 ? registaArray : null,
+        paese_produzione: paeseProduzione,
         codice_isan: values.codice_isan || null,
         imdb_tconst: values.imdb_tconst || null,
         codici_esterni: values.imdb_tconst ? { imdb: values.imdb_tconst } : {},
@@ -1346,6 +1363,26 @@ export default function OperePage() {
                           max={2030}
                         />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="paese_produzione"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Paese di produzione</FormLabel>
+                      <FormControl>
+                        <CountrySelect
+                          options={PAESI_PRODUZIONE}
+                          value={field.value || ''}
+                          onChange={field.onChange}
+                          aria-label="Paese di produzione"
+                          placeholder="Non presente"
+                        />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">Codice ISO di 3 lettere, es. ITA, USA, FRA</p>
                       <FormMessage />
                     </FormItem>
                   )}
