@@ -982,6 +982,7 @@ export type Database = {
           id: string
           imdb_tconst: string | null
           metadati: Json | null
+          paese_produzione: string | null
           regista: string[] | null
           search_vector: unknown
           stato_validazione: Database["public"]["Enums"]["stato_validazione"] | null
@@ -1005,6 +1006,7 @@ export type Database = {
           id?: string
           imdb_tconst?: string | null
           metadati?: Json | null
+          paese_produzione?: string | null
           regista?: string[] | null
           search_vector?: unknown
           stato_validazione?: Database["public"]["Enums"]["stato_validazione"] | null
@@ -1028,6 +1030,7 @@ export type Database = {
           id?: string
           imdb_tconst?: string | null
           metadati?: Json | null
+          paese_produzione?: string | null
           regista?: string[] | null
           search_vector?: unknown
           stato_validazione?: Database["public"]["Enums"]["stato_validazione"] | null

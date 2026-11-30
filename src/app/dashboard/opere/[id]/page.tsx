@@ -41,6 +41,12 @@ import { listCastEsterno } from '@/features/opere/services/cast-esterno.service'
 import { buildCastExportRows, castExportFileName } from '@/features/opere/lib/cast-export'
 import { ListPager } from '@/shared/components/list-pager'
 import { episodeTitleLabel } from '@/features/opere/lib/episodio-titoli'
+import {
+  etichettaPaeseProduzione,
+  PAESI_PRODUZIONE,
+  paeseProduzionePerSalvataggio,
+} from '@/features/opere/lib/paese-produzione'
+import { CountrySelect } from '@/shared/components/ui/country-select'
 
 type Opera = Database['public']['Tables']['opere']['Row']
 
@@ -954,6 +960,7 @@ export default function OperaDetailPage() {
         return Number.isNaN(n) ? undefined : n
       }),
     regista: z.string().optional().or(z.literal('')),
+    paese_produzione: z.string().optional().or(z.literal('')),
     codice_isan: z.string().optional().or(z.literal('')),
     imdb_tconst: z.string().optional(),
     stato_validazione: z.enum(['da_validare', 'validato']).optional(),
@@ -970,6 +977,7 @@ export default function OperaDetailPage() {
       alias_titoli: Array.isArray(opera?.alias_titoli) ? opera.alias_titoli.join(', ') : '',
       anno_produzione: opera?.anno_produzione ?? undefined,
       regista: Array.isArray(opera?.regista) ? opera.regista.join(', ') : '',
+      paese_produzione: opera?.paese_produzione || '',
       codice_isan: opera?.codice_isan || '',
       imdb_tconst: opera?.imdb_tconst || '',
       stato_validazione: (opera?.stato_validazione as 'da_validare' | 'validato') || 'da_validare',
@@ -987,6 +995,7 @@ export default function OperaDetailPage() {
         alias_titoli: Array.isArray(opera.alias_titoli) ? opera.alias_titoli.join(', ') : '',
         anno_produzione: opera.anno_produzione ?? undefined,
         regista: Array.isArray(opera.regista) ? opera.regista.join(', ') : '',
+        paese_produzione: opera.paese_produzione || '',
         codice_isan: opera.codice_isan || '',
         imdb_tconst: opera.imdb_tconst || '',
         stato_validazione: (opera.stato_validazione as 'da_validare' | 'validato') || 'da_validare',
@@ -1046,6 +1055,17 @@ export default function OperaDetailPage() {
     const registaArray = values.regista
       ? values.regista.split(',').map(s => s.trim()).filter(Boolean)
       : null
+    let paeseProduzione: string | null
+    try {
+      paeseProduzione = paeseProduzionePerSalvataggio(values.paese_produzione)
+    } catch {
+      form.setError('paese_produzione', {
+        type: 'manual',
+        message: 'Usa un codice ISO di 3 lettere (es. ITA, USA, FRA).',
+      })
+      return
+    }
+
     const payload = {
       codice_opera: values.codice_opera || opera?.codice_opera || null,
       titolo: values.titolo,
@@ -1055,6 +1075,7 @@ export default function OperaDetailPage() {
       alias_titoli: aliasArray && aliasArray.length > 0 ? aliasArray : null,
       anno_produzione: values.anno_produzione ?? null,
       regista: registaArray && registaArray.length > 0 ? registaArray : null,
+      paese_produzione: paeseProduzione,
       codice_isan: values.codice_isan || null,
       imdb_tconst: values.imdb_tconst || null,
       stato_validazione: values.stato_validazione || 'da_validare',
@@ -1172,6 +1193,17 @@ export default function OperaDetailPage() {
                     ? `${opera.anno_produzione}–${opera.anno_produzione_fine}`
                     : opera.anno_produzione
                   : <span className="text-muted-foreground font-normal">—</span>}
+              </dd>
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Paese di produzione</dt>
+              <dd className="text-sm font-medium">
+                {etichettaPaeseProduzione(opera.paese_produzione) ? (
+                  etichettaPaeseProduzione(opera.paese_produzione)
+                ) : (
+                  <span className="text-sm italic font-normal text-muted-foreground">Non presente</span>
+                )}
               </dd>
             </div>
 
@@ -2044,6 +2076,26 @@ export default function OperaDetailPage() {
                       <FormControl>
                         <Input type="number" {...field} value={field.value ?? ''} placeholder="es. 2024" min={1900} max={2030} />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="paese_produzione"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Paese di produzione</FormLabel>
+                      <FormControl>
+                        <CountrySelect
+                          options={PAESI_PRODUZIONE}
+                          value={field.value || ''}
+                          onChange={field.onChange}
+                          aria-label="Paese di produzione"
+                          placeholder="Non presente"
+                        />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">Codice ISO di 3 lettere, es. ITA, USA, FRA</p>
                       <FormMessage />
                     </FormItem>
                   )}
