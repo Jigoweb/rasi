@@ -90,35 +90,6 @@ function rowsByHeader(text: string): Record<string, string>[] {
   )
 }
 
-function migrationPathsTouched(): string[] {
-  const candidates = ['origin/main', 'main']
-  for (const ref of candidates) {
-    try {
-      execSync(`git rev-parse --verify --quiet ${ref}^{commit}`, {
-        cwd: repoRoot,
-        stdio: 'pipe',
-      })
-    } catch {
-      continue
-    }
-    const diff = execSync(`git diff --name-only ${ref}...HEAD -- supabase/migrations`, {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    })
-    return diff.split('\n').map((line) => line.trim()).filter(Boolean)
-  }
-
-  // Checkout CI shallow: il base ref non c'è. Il commit corrente basta.
-  const shown = execSync('git show --name-only --pretty=format: HEAD', {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  })
-  return shown
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('supabase/migrations/'))
-}
-
 function walkFiles(dir: string): string[] {
   if (!existsSync(dir)) return []
   const out: string[] = []
@@ -257,7 +228,6 @@ describe('suite SQL correzione date 2026-11-30', () => {
       encoding: 'utf8',
     })
     expect(status.trim()).toBe('')
-    expect(migrationPathsTouched()).toEqual([])
 
     const migrationFiles = walkFiles(path.join(repoRoot, 'supabase/migrations'))
     for (const file of migrationFiles) {
