@@ -1,0 +1,6 @@
+Campagna,Colonna,Righe attese,Controllo specifico,righe_oggi,righe_da_correggere_dryrun,righe_da_correggere_audit,righe_invariate_giorno_eq_mese,prima_min,prima_max,prima_mesi,dopo_min,dopo_max,dopo_mesi,anno_cambiato,di_le_df_stesso_mese_dopo,individuazioni_collegate,individuazioni_da_riallineare,esito
+Sky PrimaFila 2018,data_trasmissione,4.371 (dal file completo di RASI),Prima ne mancavano 3.371. Compaiono giorni 13–31.,1000,891,891,109,2018-01-01,2018-10-02,10,2018-01-01,2018-07-01,7,0,n/a,2,2,RICARICAMENTO necessario (swap = solo ponte)
+DISNEY PLUS 2023,data_inizio,388.656,"data_inizio è il primo di ogni mese (1º gen–1º dic), non 1–12 gennaio.",388656,358293,358293,30363,2023-01-01,2023-01-12,1,2023-01-01,2023-12-01,12,0,n/a,8068,7411,OK = audit
+DISNEY PLUS 2024 a08a7766,data_inizio,210.904,Come sopra.,210904,106862,106862,104042,2024-01-01,2024-01-04,1,2024-01-01,2024-04-01,2,0,n/a,6730,3391,OK = audit
+DISNEY PLUS 2024 f406204b,data_inizio,225.282,Come sopra.,225282,225282,225282,0,2024-01-07,2024-01-10,1,2024-07-01,2024-10-01,2,0,n/a,7155,7155,OK = audit
+INFINITY AMAZON 2024,data_inizio,83.234,Come sopra. data_fine è rimasta uguale.,83234,70356,70356,12878,2024-01-01,2024-01-12,1,2024-01-01,2024-12-01,12,0,83234/83234,12065,10177,"Conteggi = audit; ATTENZIONE nuovo id 692ccb52, stato individuata, 12.065 individuazioni"
