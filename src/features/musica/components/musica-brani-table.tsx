@@ -31,6 +31,20 @@ const TUTTI = '__tutti__'
 
 type ArtistaFiltro = { id: string; nome: string }
 
+function AlbumCell({ album, altri }: { album: string; altri: string[] }) {
+  const title = [album, ...altri].join('\n')
+  return (
+    <div className="flex min-w-0 items-center">
+      <span className="min-w-0 truncate" title={title}>{album}</span>
+      {altri.length > 0 && (
+        <Badge variant="outline" className="ml-1 shrink-0 text-[10px]" title={title}>
+          +{altri.length}
+        </Badge>
+      )}
+    </div>
+  )
+}
+
 export function MusicaBraniTable({ lotti, refreshKey, artistaIniziale = null }: MusicaBraniTableProps) {
   const [ricerca, setRicerca] = useState('')
   const [ricercaDebounced, setRicercaDebounced] = useState('')
@@ -173,18 +187,19 @@ export function MusicaBraniTable({ lotti, refreshKey, artistaIniziale = null }: 
               ) : (
                 brani.map(brano => (
                   <TableRow key={brano.id}>
-                    <TableCell className="max-w-[260px] font-medium">{brano.titolo}</TableCell>
-                    <TableCell className="max-w-[220px]">
+                    <TableCell className="max-w-[260px] overflow-hidden font-medium">
+                      <span className="block truncate" title={brano.titolo}>{brano.titolo}</span>
+                    </TableCell>
+                    <TableCell className="max-w-[220px] overflow-hidden">
                       {brano.album ? (
-                        <span title={[brano.album, ...brano.album_altri].join('\n')}>
-                          {brano.album}
-                          {brano.album_altri.length > 0 && (
-                            <Badge variant="outline" className="ml-1 text-[10px]">+{brano.album_altri.length}</Badge>
-                          )}
-                        </span>
+                        <AlbumCell album={brano.album} altri={brano.album_altri} />
                       ) : '—'}
                     </TableCell>
-                    <TableCell className="max-w-[200px]">{brano.artista_principale || '—'}</TableCell>
+                    <TableCell className="max-w-[200px] overflow-hidden">
+                      <span className="block truncate" title={brano.artista_principale || undefined}>
+                        {brano.artista_principale || '—'}
+                      </span>
+                    </TableCell>
                     <TableCell className="font-mono text-xs">{brano.isrc || '—'}</TableCell>
                     <TableCell>{brano.anno_pubblicazione ?? '—'}</TableCell>
                     <TableCell>{formatDurata(brano.durata_secondi)}</TableCell>
