@@ -1303,7 +1303,7 @@ export default function OperaDetailPage() {
             ) : null}
           </dl>
           <div className="mt-6 pt-4 border-t flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={handleSearchImdb} disabled={!canEditThisOpera}>
                 <Search className="mr-2 h-4 w-4" />
                 Importa da OMDb
@@ -1312,6 +1312,12 @@ export default function OperaDetailPage() {
                 <Edit className="mr-2 h-4 w-4" />
                 Modifica
               </Button>
+              {isStaff && (
+                <Button variant="destructive" onClick={() => setShowEliminaOperaDialog(true)}>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Elimina opera
+                </Button>
+              )}
             </div>
             {opera.updated_at && (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
