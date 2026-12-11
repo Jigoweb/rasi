@@ -44,6 +44,10 @@ export type BranoElenco = {
     metodo_abbinamento: string
     cognome_file: string | null
     nome_file: string | null
+    nome_dichiarato?: string | null
+    da_verificare?: boolean
+    nota_verifica?: string | null
+    riga_file?: number | null
     artisti: { id: string; nome: string | null; cognome: string | null; nome_arte: string | null } | null
   }>
 }
@@ -54,7 +58,7 @@ export const IMPORT_BLOCCO = 500
 
 export async function getArtistiPerAbbinamento(): Promise<{ data: ArtistaCatalogo[]; error: unknown }> {
   return fetchAllPages<ArtistaCatalogo>((from, to) =>
-    db.from('artisti').select('id, nome, cognome, nome_arte, codice_fiscale').order('id').range(from, to)
+    db.from('artisti').select('id, nome, cognome, nome_arte, codice_fiscale, tipologia').order('id').range(from, to)
   )
 }
 
@@ -105,36 +109,30 @@ export async function scartaLottoMusica(lottoId: string) {
 export type BraniFiltri = {
   ricerca?: string
   lottoId?: string
+  artistaId?: string
   soloNonAbbinati?: boolean
+  soloDaVerificare?: boolean
   page?: number
 }
 
+/**
+ * Ricerca dei brani (RPC musica_cerca_brani): titolo, album, artista
+ * principale, ISRC e aventi diritto per nome anagrafico, nome d'arte o nome
+ * scritto nel file.
+ */
 export async function listBrani(filtri: BraniFiltri): Promise<{ data: BranoElenco[]; count: number; error: unknown }> {
   const page = filtri.page ?? 0
-  const from = page * BRANI_PAGE_SIZE
-  const embed = filtri.soloNonAbbinati
-    ? 'brani_partecipazioni!inner(id, ruolo, artista_id, metodo_abbinamento, cognome_file, nome_file, artisti(id, nome, cognome, nome_arte))'
-    : 'brani_partecipazioni(id, ruolo, artista_id, metodo_abbinamento, cognome_file, nome_file, artisti(id, nome, cognome, nome_arte))'
-
-  let query = db
-    .from('brani')
-    .select(
-      `id, isrc, titolo, album, album_altri, artista_principale, etichetta, anno_pubblicazione, paese_pubblicazione, durata_secondi, pubblicato, lotto_id, ${embed}`,
-      { count: 'exact' }
-    )
-    .order('titolo')
-    .range(from, from + BRANI_PAGE_SIZE - 1)
-
-  if (filtri.lottoId) query = query.eq('lotto_id', filtri.lottoId)
-  if (filtri.soloNonAbbinati) query = query.is('brani_partecipazioni.artista_id', null)
-  const ricerca = filtri.ricerca?.trim()
-  if (ricerca) {
-    const safe = ricerca.replace(/[%,()]/g, ' ')
-    query = query.or(`titolo.ilike.%${safe}%,artista_principale.ilike.%${safe}%,album.ilike.%${safe}%,isrc.ilike.%${safe}%`)
-  }
-
-  const { data, error, count } = await query
-  return { data: (data ?? []) as BranoElenco[], count: count ?? 0, error }
+  const { data, error } = await db.rpc('musica_cerca_brani', {
+    p_ricerca: filtri.ricerca?.trim() || null,
+    p_lotto_id: filtri.lottoId ?? null,
+    p_artista_id: filtri.artistaId ?? null,
+    p_solo_non_abbinati: filtri.soloNonAbbinati ?? false,
+    p_solo_da_verificare: filtri.soloDaVerificare ?? false,
+    p_limit: BRANI_PAGE_SIZE,
+    p_offset: page * BRANI_PAGE_SIZE,
+  })
+  const root = (data ?? {}) as { totale?: number; brani?: BranoElenco[] }
+  return { data: root.brani ?? [], count: root.totale ?? 0, error }
 }
 
 export function formatDurata(secondi: number | null | undefined): string {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MusicaBraniTable } from './musica-brani-table'
 import { listBrani } from '@/features/musica/services/musica.service'
 
@@ -27,7 +27,7 @@ describe('MusicaBraniTable', () => {
         pubblicato: false,
         lotto_id: 'l1',
         brani_partecipazioni: [
-          { id: 'p1', ruolo: 'aie_primario', artista_id: 'a1', metodo_abbinamento: 'nome', cognome_file: 'KANTÉ', nome_file: 'MORY', artisti: { id: 'a1', nome: 'Mory', cognome: 'Kanté', nome_arte: null } },
+          { id: 'p1', ruolo: 'aie_primario', artista_id: 'a1', metodo_abbinamento: 'nome_dichiarato', cognome_file: 'KANTÉ', nome_file: 'MORY', da_verificare: true, nota_verifica: 'Nel ruolo: «Mory Kanté»', riga_file: 10, artisti: { id: 'a1', nome: 'Mory', cognome: 'Kanté', nome_arte: null } },
           { id: 'p2', ruolo: 'produttore', artista_id: null, metodo_abbinamento: 'non_trovato', cognome_file: 'VERBENI', nome_file: 'MAURIZIO', artisti: null },
         ],
       }],
@@ -36,11 +36,16 @@ describe('MusicaBraniTable', () => {
     render(<MusicaBraniTable lotti={[]} refreshKey={0} />)
 
     expect(await screen.findByText('Yeke Yeke')).toBeInTheDocument()
-    expect(screen.getByText('Akwaba Beach (+1 album)')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Kanté, Mory' })).toHaveAttribute('href', '/dashboard/artisti/a1')
+    expect(screen.getByText('Akwaba Beach')).toBeInTheDocument()
+    expect(screen.getByText('+1')).toBeInTheDocument()
+    expect(screen.getByText('Da verificare')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kanté, Mory' }))
+    expect(await screen.findByText('Repertorio di')).toBeInTheDocument()
+    await waitFor(() => expect(listBrani).toHaveBeenLastCalledWith(expect.objectContaining({ artistaId: 'a1' })))
     expect(screen.getByText('VERBENI MAURIZIO (non abbinato)')).toBeInTheDocument()
     expect(screen.getByText('In revisione')).toBeInTheDocument()
     expect(screen.getByText('3:30')).toBeInTheDocument()
-    await waitFor(() => expect(listBrani).toHaveBeenCalledWith({ ricerca: '', lottoId: undefined, soloNonAbbinati: false, page: 0 }))
+    expect(listBrani).toHaveBeenCalledWith({ ricerca: '', lottoId: undefined, artistaId: undefined, soloNonAbbinati: false, soloDaVerificare: false, page: 0 })
   })
 })

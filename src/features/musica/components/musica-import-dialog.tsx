@@ -158,6 +158,13 @@ export function MusicaImportDialog({ open, onOpenChange, onImported }: MusicaImp
               <div>Abbinati per codice fiscale: <strong>{fmt(r.per_metodo.codice_fiscale)}</strong></div>
               <div>Abbinati per cognome e nome: <strong>{fmt(r.per_metodo.nome)}</strong></div>
               <div>Abbinati per pseudonimo: <strong>{fmt(r.per_metodo.pseudonimo)}</strong></div>
+              <div>Abbinati al nome scritto nel ruolo (diverso dall’anagrafica della riga): <strong>{fmt(r.per_metodo.nome_dichiarato)}</strong></div>
+              {r.da_verificare > 0 && (
+                <div className="text-amber-800">
+                  Da verificare: <strong>{fmt(r.da_verificare)}</strong> aventi diritto (nel ruolo è scritta una persona
+                  diversa dall’anagrafica della riga). Li trovi con il filtro «Solo da verificare».
+                </div>
+              )}
               <div>
                 Ruoli: AIE primario {fmt(r.per_ruolo.aie_primario)} · AIE comprimario {fmt(r.per_ruolo.aie_comprimario)} ·
                 Produttore {fmt(r.per_ruolo.produttore)}

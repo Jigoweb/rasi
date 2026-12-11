@@ -116,7 +116,7 @@ describe('elaboraFileMusica', () => {
       riga({ [C.isrc]: 'FRZ018700890', [C.album]: 'Album B' }),
       riga({ [C.isrc]: 'FRZ018700890', [C.album]: 'Album C', [C.cognome]: 'CHAMBERS', [C.nome]: 'WILLIE', [C.codiceFiscale]: 'n.d.', [C.nomePrimario]: '', [C.nomeComprimario]: 'Willie Chambers' }),
       riga({ [C.titolo]: '' }),
-      riga({ [C.cognome]: 'SCONOSCIUTO', [C.nome]: 'NOME', [C.codiceFiscale]: 'n.d.' }),
+      riga({ [C.nomePrimario]: 'Nome Sconosciuto', [C.cognome]: 'SCONOSCIUTO', [C.nome]: 'NOME', [C.codiceFiscale]: 'n.d.' }),
     ]
     const risultato = elaboraFileMusica(rows, artisti)
 
@@ -134,5 +134,53 @@ describe('elaboraFileMusica', () => {
       expect.objectContaining({ cognome: 'SCONOSCIUTO', nome: 'NOME', righe: 1 }),
     ])
     expect(risultato.riepilogo.partecipazioni_abbinate).toBe(2)
+  })
+})
+
+describe('nome nel ruolo diverso dall’anagrafica della riga', () => {
+  const catalogo: ArtistaCatalogo[] = [
+    { id: 'a-marino', nome: 'Carmela', cognome: 'Marino', nome_arte: 'Lina Marino', codice_fiscale: 'MRNCML59M60F839Z' },
+    { id: 'a-mauro', nome: 'Giovanni', cognome: 'Mauro', nome_arte: 'Gianni Mauro', codice_fiscale: null },
+    { id: 'a-buonomo', nome: 'Antonio', cognome: 'Buonomo', nome_arte: null, codice_fiscale: null },
+    { id: 'a-verbeni-aie', nome: 'Maurizio', cognome: 'Verbeni', nome_arte: 'Jazz Voice', codice_fiscale: null, tipologia: 'AIE' },
+    { id: 'a-verbeni-prod', nome: 'Maurizio', cognome: 'Verbeni', nome_arte: 'Jazz Voice', codice_fiscale: null, tipologia: 'PRODUTTORE' },
+  ]
+
+  it('attribuisce il brano a chi è nominato nel ruolo e lo segnala', () => {
+    const r = elaboraFileMusica([
+      riga({
+        [C.nomePrimario]: 'Gianni Mauro/Giovanni Mauro',
+        [C.cognome]: 'MARINO', [C.nome]: 'CARMELA', [C.pseudonimo]: 'LINA MARINO', [C.codiceFiscale]: 'MRNCML59M60F839Z',
+      }),
+    ], catalogo)
+    const p = r.brani[0].partecipazioni[0]
+    expect(p.artista_id).toBe('a-mauro')
+    expect(p.metodo).toBe('nome_dichiarato')
+    expect(p.da_verificare).toBe(true)
+    expect(p.nota_verifica).toMatch(/anagrafica della riga: MARINO CARMELA/)
+    expect(r.riepilogo.da_verificare).toBe(1)
+  })
+
+  it('tollera i refusi nel nome del ruolo', () => {
+    const r = elaboraFileMusica([
+      riga({ [C.nomePrimario]: 'Antonio Buonuomo', [C.cognome]: 'BUONOMO', [C.nome]: 'ANTONIO', [C.codiceFiscale]: 'n.d.' }),
+    ], catalogo)
+    expect(r.brani[0].partecipazioni[0]).toMatchObject({ artista_id: 'a-buonomo', da_verificare: false })
+  })
+
+  it('segnala un nome nel ruolo che non esiste in anagrafica, tenendo l’anagrafica', () => {
+    const r = elaboraFileMusica([
+      riga({ [C.nomePrimario]: 'Enzo Barone', [C.cognome]: 'MARINO', [C.nome]: 'CARMELA', [C.codiceFiscale]: 'MRNCML59M60F839Z' }),
+    ], catalogo)
+    expect(r.brani[0].partecipazioni[0]).toMatchObject({ artista_id: 'a-marino', da_verificare: true })
+  })
+
+  it('distingue i doppi record AIE / PRODUTTORE con la tipologia della riga', () => {
+    const r = elaboraFileMusica([
+      riga({ [C.nomePrimario]: '', [C.tipologia]: 'PRODUTTORE', [C.nomeProduttore]: 'Maurizio Verbeni', [C.cognome]: 'VERBENI ', [C.nome]: 'MAURIZIO', [C.codiceFiscale]: 'VRBMRZ59E02H501Y' }),
+      riga({ [C.titolo]: 'Altro', [C.nomePrimario]: 'Maurizio Verbeni', [C.cognome]: 'VERBENI', [C.nome]: 'MAURIZIO', [C.codiceFiscale]: 'VRBMRZ59E02H501Y' }),
+    ], catalogo)
+    expect(r.brani.map(b => b.partecipazioni[0].artista_id)).toEqual(['a-verbeni-prod', 'a-verbeni-aie'])
+    expect(r.non_trovati).toEqual([])
   })
 })

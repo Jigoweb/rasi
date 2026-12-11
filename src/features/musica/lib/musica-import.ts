@@ -61,9 +61,11 @@ export type ArtistaCatalogo = {
   cognome: string | null
   nome_arte: string | null
   codice_fiscale: string | null
+  /** AIE o PRODUTTORE: distingue i doppi record ereditati dal vecchio Award. */
+  tipologia?: string | null
 }
 
-export type MetodoAbbinamento = 'codice_fiscale' | 'nome' | 'pseudonimo' | 'non_trovato'
+export type MetodoAbbinamento = 'codice_fiscale' | 'nome' | 'pseudonimo' | 'nome_dichiarato' | 'non_trovato'
 
 export type PartecipazioneMusica = {
   artista_id: string | null
@@ -78,6 +80,9 @@ export type PartecipazioneMusica = {
   id_mandante_file: string | null
   /** Prima riga del file (1 = prima riga dopo l'intestazione). */
   riga: number
+  /** Da controllare a mano: il nome nel ruolo non corrisponde all'anagrafica della riga. */
+  da_verificare: boolean
+  nota_verifica: string | null
 }
 
 export type BranoMusica = {
@@ -117,6 +122,7 @@ export type MusicaImportRiepilogo = {
   artisti_abbinati: number
   per_metodo: Record<MetodoAbbinamento, number>
   per_ruolo: Record<RuoloMusica, number>
+  da_verificare: number
 }
 
 export type MusicaImportRisultato = {
@@ -226,7 +232,8 @@ export function chiaveBrano(input: {
 }
 
 type IndiceArtisti = {
-  perCf: Map<string, string>
+  perId: Map<string, ArtistaCatalogo>
+  perCf: Map<string, string[]>
   perNome: Map<string, string[]>
   perPseudonimo: Map<string, string[]>
 }
@@ -239,34 +246,190 @@ function aggiungi(map: Map<string, string[]>, key: string, id: string) {
 }
 
 export function indicizzaArtisti(artisti: ArtistaCatalogo[]): IndiceArtisti {
-  const perCf = new Map<string, string>()
+  const perId = new Map<string, ArtistaCatalogo>()
+  const perCf = new Map<string, string[]>()
   const perNome = new Map<string, string[]>()
   const perPseudonimo = new Map<string, string[]>()
   for (const artista of artisti) {
+    perId.set(artista.id, artista)
     const cf = compattaCodiceFiscale(artista.codice_fiscale)
-    if (cf && !perCf.has(cf)) perCf.set(cf, artista.id)
+    if (cf) aggiungi(perCf, cf, artista.id)
     aggiungi(perNome, chiaveNome(`${artista.cognome ?? ''}${artista.nome ?? ''}`), artista.id)
-    aggiungi(perPseudonimo, chiaveNome(artista.nome_arte), artista.id)
+    aggiungi(perNome, chiaveNome(`${artista.nome ?? ''}${artista.cognome ?? ''}`), artista.id)
+    // Il nome d'arte può contenere più varianti («BARONE / BARONSAX»).
+    for (const variante of (artista.nome_arte ?? '').split('/')) {
+      aggiungi(perPseudonimo, chiaveNome(variante), artista.id)
+    }
   }
-  return { perCf, perNome, perPseudonimo }
+  return { perId, perCf, perNome, perPseudonimo }
 }
 
-/** CF, poi cognome + nome (solo se univoco), poi pseudonimo (solo se univoco). */
+/**
+ * Un solo candidato, oppure, tra omonimi (doppi record AIE / PRODUTTORE del
+ * vecchio Award), quello con la tipologia della riga.
+ */
+function scegliUnico(indice: IndiceArtisti, ids: string[] | undefined, tipologia: string | null): string | null {
+  if (!ids || ids.length === 0) return null
+  if (ids.length === 1) return ids[0]
+  if (!tipologia) return null
+  const stessaTipologia = ids.filter(id => (indice.perId.get(id)?.tipologia ?? '').toUpperCase() === tipologia)
+  return stessaTipologia.length === 1 ? stessaTipologia[0] : null
+}
+
+/** Dati anagrafici della riga: CF, poi cognome + nome, poi pseudonimo (omonimi risolti per tipologia). */
 export function abbinaArtista(
   indice: IndiceArtisti,
-  riga: { cognome: string; nome: string; pseudonimo: string | null; codice_fiscale: string | null }
+  riga: { cognome: string; nome: string; pseudonimo: string | null; codice_fiscale: string | null; tipologia?: string | null }
 ): { artista_id: string | null; metodo: MetodoAbbinamento } {
+  const tipologia = riga.tipologia?.toUpperCase() ?? null
   if (riga.codice_fiscale) {
-    const id = indice.perCf.get(riga.codice_fiscale)
+    const id = scegliUnico(indice, indice.perCf.get(riga.codice_fiscale), tipologia)
     if (id) return { artista_id: id, metodo: 'codice_fiscale' }
   }
-  const perNome = indice.perNome.get(chiaveNome(`${riga.cognome}${riga.nome}`))
-  if (perNome?.length === 1) return { artista_id: perNome[0], metodo: 'nome' }
+  const perNome = scegliUnico(indice, indice.perNome.get(chiaveNome(`${riga.cognome}${riga.nome}`)), tipologia)
+  if (perNome) return { artista_id: perNome, metodo: 'nome' }
   if (riga.pseudonimo) {
-    const perPseudo = indice.perPseudonimo.get(chiaveNome(riga.pseudonimo))
-    if (perPseudo?.length === 1) return { artista_id: perPseudo[0], metodo: 'pseudonimo' }
+    const perPseudo = scegliUnico(indice, indice.perPseudonimo.get(chiaveNome(riga.pseudonimo)), tipologia)
+    if (perPseudo) return { artista_id: perPseudo, metodo: 'pseudonimo' }
   }
   return { artista_id: null, metodo: 'non_trovato' }
+}
+
+/** Artista nominato nella colonna del ruolo (una delle varianti separate da «/»). */
+export function abbinaNomeDichiarato(
+  indice: IndiceArtisti,
+  nomeDichiarato: string | null,
+  tipologia: string | null
+): string | null {
+  if (!nomeDichiarato) return null
+  const trovati = new Set<string>()
+  for (const variante of nomeDichiarato.split('/')) {
+    const key = chiaveNome(variante)
+    if (key.length < 4) continue
+    const id =
+      scegliUnico(indice, indice.perNome.get(key), tipologia?.toUpperCase() ?? null)
+      ?? scegliUnico(indice, indice.perPseudonimo.get(key), tipologia?.toUpperCase() ?? null)
+    if (id) trovati.add(id)
+  }
+  return trovati.size === 1 ? Array.from(trovati)[0] : null
+}
+
+function distanza(a: string, b: string): number {
+  if (a === b) return 0
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i += 1) {
+    let diag = prev[0]
+    prev[0] = i
+    for (let j = 1; j <= b.length; j += 1) {
+      const tmp = prev[j]
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1))
+      diag = tmp
+    }
+  }
+  return prev[b.length]
+}
+
+function paroleNome(value: string | null | undefined): string[] {
+  return normalizzaTesto(value).split(' ').filter(parola => parola.length >= 2 && parola !== 'jr')
+}
+
+/** Parola uguale o con un refuso (Abryutina/Abriutina, Charlz/Charl'z). */
+function parolaSimile(a: string, b: string): boolean {
+  if (a === b) return true
+  if (Math.min(a.length, b.length) < 4) return false
+  return distanza(a, b) <= 1
+}
+
+function contieneTutte(insieme: string[], cercate: string[]): boolean {
+  return cercate.length > 0 && cercate.every(parola => insieme.some(altra => parolaSimile(parola, altra)))
+}
+
+/**
+ * Il nome scritto nel ruolo indica la stessa persona dei dati anagrafici della
+ * riga? Tollera refusi (Buonuomo/Buonomo, Condorellii), secondi nomi omessi
+ * («Vladimir Spivakov» = SPIVAKOV VLADIMIR TEODOROVICH), ordine diverso,
+ * più interpreti nella stessa cella («Vladimir Spivakov, Evgeny Kissin»).
+ */
+export function nomeDichiaratoCoincide(
+  nomeDichiarato: string,
+  anagrafica: { cognome: string; nome: string; pseudonimo: string | null }
+): boolean {
+  const chiavi = [
+    chiaveNome(`${anagrafica.nome}${anagrafica.cognome}`),
+    chiaveNome(`${anagrafica.cognome}${anagrafica.nome}`),
+    chiaveNome(anagrafica.pseudonimo),
+  ].filter(Boolean)
+  const cognome = paroleNome(anagrafica.cognome)
+  const nome = paroleNome(anagrafica.nome)
+  const pseudonimo = paroleNome(anagrafica.pseudonimo)
+  const tutte = [...cognome, ...nome, ...pseudonimo]
+
+  return nomeDichiarato.split(/[/,;()]|\s-\s/).some(variante => {
+    const key = chiaveNome(variante)
+    if (!key) return false
+    if (chiavi.some(chiave => chiave === key || distanza(chiave, key) <= Math.max(2, Math.floor(chiave.length / 8)))) {
+      return true
+    }
+    const parole = paroleNome(variante)
+    if (parole.length === 0) return false
+    // Cognome presente e almeno un nome di battesimo
+    if (contieneTutte(parole, cognome) && nome.some(n => parole.some(p => parolaSimile(n, p)))) return true
+    // Tutte le parole scritte appartengono all'anagrafica (secondi nomi omessi)
+    if (parole.length >= 2 && contieneTutte(tutte, parole)) return true
+    // Pseudonimo completo dentro la cella («Maurizio "Jazz Voice" Verbeni»)
+    return pseudonimo.length > 0 && contieneTutte(parole, pseudonimo)
+  })
+}
+
+function descriviArtista(indice: IndiceArtisti, id: string | null): string {
+  const artista = id ? indice.perId.get(id) : null
+  if (!artista) return '—'
+  return [artista.cognome, artista.nome].filter(Boolean).join(' ').trim()
+}
+
+/**
+ * Avente diritto della riga. Decide il nome scritto nella colonna del ruolo:
+ * nel file di ottobre 2026 ~350 righe hanno i dati anagrafici di un'altra
+ * persona (es. ruolo «Gianni Mauro», anagrafica MARINO CARMELA).
+ * - nome nel ruolo = anagrafica (anche con refusi) → anagrafica
+ * - nome nel ruolo = un altro artista in anagrafica → quell'artista, da verificare
+ * - nome nel ruolo non trovato e diverso dall'anagrafica → anagrafica, da verificare
+ */
+export function risolviAventeDiritto(
+  indice: IndiceArtisti,
+  riga: {
+    cognome: string
+    nome: string
+    pseudonimo: string | null
+    codice_fiscale: string | null
+    tipologia: string | null
+    nome_dichiarato: string | null
+  }
+): { artista_id: string | null; metodo: MetodoAbbinamento; da_verificare: boolean; nota_verifica: string | null } {
+  const daAnagrafica = abbinaArtista(indice, riga)
+  const dichiarato = riga.nome_dichiarato
+  if (!dichiarato || nomeDichiaratoCoincide(dichiarato, riga)) {
+    return { ...daAnagrafica, da_verificare: false, nota_verifica: null }
+  }
+
+  const anagraficaRiga = `${riga.cognome} ${riga.nome}`.trim()
+  const idDichiarato = abbinaNomeDichiarato(indice, dichiarato, riga.tipologia)
+  if (idDichiarato && idDichiarato === daAnagrafica.artista_id) {
+    return { ...daAnagrafica, da_verificare: false, nota_verifica: null }
+  }
+  if (idDichiarato) {
+    return {
+      artista_id: idDichiarato,
+      metodo: 'nome_dichiarato',
+      da_verificare: true,
+      nota_verifica: `Nel ruolo: «${dichiarato}»; anagrafica della riga: ${anagraficaRiga}. Attribuito a ${descriviArtista(indice, idDichiarato)}.`,
+    }
+  }
+  return {
+    ...daAnagrafica,
+    da_verificare: true,
+    nota_verifica: `Nel ruolo: «${dichiarato}», non trovato in anagrafica; anagrafica della riga: ${anagraficaRiga}.`,
+  }
 }
 
 export function verificaIntestazioni(headers: string[]): string | null {
@@ -333,7 +496,15 @@ export function elaboraFileMusica(
     const codiceFiscale = compattaCodiceFiscale(row[MUSICA_COLONNE.codiceFiscale])
     const idMandante = pulisci(row[MUSICA_COLONNE.idMandante])
     const { ruolo, nome: nomeDichiarato } = ruoloDaRiga(row)
-    const match = abbinaArtista(indice, { cognome, nome, pseudonimo, codice_fiscale: codiceFiscale })
+    const tipologia = (row[MUSICA_COLONNE.tipologia] ?? '').trim().toUpperCase() || null
+    const match = risolviAventeDiritto(indice, {
+      cognome,
+      nome,
+      pseudonimo,
+      codice_fiscale: codiceFiscale,
+      tipologia,
+      nome_dichiarato: nomeDichiarato,
+    })
 
     const chiavePersona = match.artista_id ?? `file:${codiceFiscale ?? chiaveNome(`${cognome}${nome}`)}`
     const giaPresente = brano.partecipazioni.some(
@@ -356,6 +527,8 @@ export function elaboraFileMusica(
       codice_fiscale_file: codiceFiscale,
       id_mandante_file: idMandante,
       riga,
+      da_verificare: match.da_verificare,
+      nota_verifica: match.nota_verifica,
     })
 
     if (!match.artista_id) {
@@ -375,7 +548,7 @@ export function elaboraFileMusica(
 
   const elenco = Array.from(brani.values())
   const partecipazioni = elenco.flatMap(b => b.partecipazioni)
-  const perMetodo: Record<MetodoAbbinamento, number> = { codice_fiscale: 0, nome: 0, pseudonimo: 0, non_trovato: 0 }
+  const perMetodo: Record<MetodoAbbinamento, number> = { codice_fiscale: 0, nome: 0, pseudonimo: 0, nome_dichiarato: 0, non_trovato: 0 }
   const perRuolo: Record<RuoloMusica, number> = { aie_primario: 0, aie_comprimario: 0, produttore: 0, aie_non_indicato: 0 }
   for (const p of partecipazioni) {
     perMetodo[p.metodo] += 1
@@ -397,6 +570,7 @@ export function elaboraFileMusica(
       artisti_abbinati: new Set(partecipazioni.map(p => p.artista_id).filter(Boolean)).size,
       per_metodo: perMetodo,
       per_ruolo: perRuolo,
+      da_verificare: partecipazioni.filter(p => p.da_verificare).length,
     },
   }
 }
