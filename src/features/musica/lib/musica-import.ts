@@ -65,7 +65,8 @@ export type ArtistaCatalogo = {
   tipologia?: string | null
 }
 
-export type MetodoAbbinamento = 'codice_fiscale' | 'nome' | 'pseudonimo' | 'nome_dichiarato' | 'non_trovato'
+/** «manuale»: avente diritto fissato a mano (es. import del repertorio dalla scheda artista). */
+export type MetodoAbbinamento = 'codice_fiscale' | 'nome' | 'pseudonimo' | 'nome_dichiarato' | 'non_trovato' | 'manuale'
 
 export type PartecipazioneMusica = {
   artista_id: string | null
@@ -548,7 +549,7 @@ export function elaboraFileMusica(
 
   const elenco = Array.from(brani.values())
   const partecipazioni = elenco.flatMap(b => b.partecipazioni)
-  const perMetodo: Record<MetodoAbbinamento, number> = { codice_fiscale: 0, nome: 0, pseudonimo: 0, nome_dichiarato: 0, non_trovato: 0 }
+  const perMetodo: Record<MetodoAbbinamento, number> = { codice_fiscale: 0, nome: 0, pseudonimo: 0, nome_dichiarato: 0, non_trovato: 0, manuale: 0 }
   const perRuolo: Record<RuoloMusica, number> = { aie_primario: 0, aie_comprimario: 0, produttore: 0, aie_non_indicato: 0 }
   for (const p of partecipazioni) {
     perMetodo[p.metodo] += 1

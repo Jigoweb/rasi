@@ -15,6 +15,14 @@ export default function MusicaPage() {
   const [lotti, setLotti] = useState<LottoMusica[]>([])
   const [importOpen, setImportOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [artistaIniziale, setArtistaIniziale] = useState<{ id: string; nome: string } | null>(null)
+
+  useEffect(() => {
+    // ?artista=<id>&nome=<nome>: arrivo da «Vedi repertorio» nella scheda artista.
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get('artista')
+    if (id) setArtistaIniziale({ id, nome: params.get('nome') || 'artista' })
+  }, [])
 
   const caricaLotti = useCallback(async () => {
     const { data } = await listLottiMusica()
@@ -47,7 +55,12 @@ export default function MusicaPage() {
       </div>
 
       <MusicaLottiPanel lotti={lotti} isAdmin={isAdmin} onChanged={aggiorna} />
-      <MusicaBraniTable lotti={lotti} refreshKey={refreshKey} />
+      <MusicaBraniTable
+        key={artistaIniziale?.id ?? 'tutti'}
+        lotti={lotti}
+        refreshKey={refreshKey}
+        artistaIniziale={artistaIniziale}
+      />
 
       <MusicaImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={aggiorna} />
     </div>

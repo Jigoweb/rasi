@@ -13,7 +13,7 @@ export type ArtistaFieldFilter =
   | { field: 'diritti'; value: string }
   | { field: 'codice_paese'; value: string }
   | { field: 'stato'; value: StatoIscrizione }
-  | { field: 'tipologia'; value: 'AIE' | 'PRODUTTORE' }
+  | { field: 'tipologia'; value: 'AIE' | 'PRODUTTORE' | 'AIE_PRODUTTORE' }
   | { field: 'ambito'; value: 'musica' | 'cinema' | 'entrambi' }
   | { field: 'ambito'; hasValue: boolean }
 
@@ -73,7 +73,10 @@ export const getArtisti = async (filters?: {
       if (f.field === 'stato' && 'value' in f) {
         query = query.eq('stato', f.value)
       } else if (f.field === 'tipologia' && 'value' in f) {
-        query = query.eq('tipologia', f.value)
+        // Chi è sia AIE sia Produttore compare in entrambi i filtri.
+        query = f.value === 'AIE_PRODUTTORE'
+          ? query.eq('tipologia', f.value)
+          : query.in('tipologia', [f.value, 'AIE_PRODUTTORE'])
       } else if (f.field === 'ambito' && 'value' in f) {
         query = query.eq('ambito', f.value)
       } else if (f.field === 'ambito' && 'hasValue' in f) {
@@ -333,3 +336,43 @@ export {
   createPartecipazioniMultiple,
   checkPartecipazioniDuplicate
 } from '@/features/opere/services/opere.service'
+
+export interface PossibileDoppione {
+  artista_id: string
+  doppione_id: string
+  cognome: string | null
+  nome: string | null
+  tipologia_artista: string | null
+  tipologia_doppione: string | null
+  motivo: string
+}
+
+/** Anagrafiche che sembrano la stessa persona (stesso CF, o stesso cognome e nome senza CF in conflitto). */
+export async function getPossibiliDoppioni(artistaId: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any).rpc('artisti_possibili_doppioni', { p_artista_id: artistaId })
+  return { data: (data ?? []) as PossibileDoppione[], error }
+}
+
+export interface EsitoUnioneArtisti {
+  tipologia: string | null
+  partecipazioni?: number
+  individuazioni?: number
+  ripartizioni?: number
+  brani?: number
+  account_portale?: number
+}
+
+/**
+ * Unisce `secondarioId` in `principaleId`: partecipazioni, individuazioni, ripartizioni,
+ * note, referenti, brani e account portale passano al principale; il secondario viene
+ * eliminato. Se le tipologie differiscono il principale diventa «AIE e Produttore».
+ */
+export async function unisciArtisti(principaleId: string, secondarioId: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any).rpc('unisci_artisti', {
+    p_principale: principaleId,
+    p_secondario: secondarioId,
+  })
+  return { data: data as EsitoUnioneArtisti | null, error: error as { message: string } | null }
+}

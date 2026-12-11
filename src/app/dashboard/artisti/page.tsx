@@ -38,6 +38,7 @@ import {
   formatStatoLabel,
   formatSessoLabel,
   type StatoIscrizione,
+  tipologiaLabel,
 } from '@/features/artisti/lib/artista-display'
 import { dirittiLabelsInOrdine } from '@/features/artisti/lib/diritti-order'
 import dirittiCatalog from '../../../../public/diritti-artisti.json'
@@ -103,7 +104,7 @@ function ArtistiFilterPopover({
     if (field === 'stato' && statoValue) {
       onAdd({ field: 'stato', value: statoValue as StatoIscrizione })
     } else if (field === 'tipologia' && tipologiaValue) {
-      onAdd({ field: 'tipologia', value: tipologiaValue as 'AIE' | 'PRODUTTORE' })
+      onAdd({ field: 'tipologia', value: tipologiaValue as 'AIE' | 'PRODUTTORE' | 'AIE_PRODUTTORE' })
     } else if (field === 'ambito') {
       if (ambitoValue === 'null') {
         onAdd({ field: 'ambito', hasValue: false })
@@ -176,6 +177,7 @@ function ArtistiFilterPopover({
               <SelectContent>
                 <SelectItem value="AIE">AIE</SelectItem>
                 <SelectItem value="PRODUTTORE">Produttore</SelectItem>
+                <SelectItem value="AIE_PRODUTTORE">AIE e Produttore</SelectItem>
               </SelectContent>
             </Select>
           ) : field === 'ambito' ? (
@@ -474,7 +476,7 @@ export default function ArtistiPage() {
         csvCell(a.partita_iva),
         csvCell(a.forma_giuridica),
         csvCell((a.is_rasi ?? true) ? 'Sì' : 'No'),
-        csvCell(a.tipologia),
+        csvCell(tipologiaLabel(a.tipologia)),
         csvCell(formatAmbitoLabel(ambitoOf(a))),
         csvCell(a.stato),
         csvCell(a.data_nascita),

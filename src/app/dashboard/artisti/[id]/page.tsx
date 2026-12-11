@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation';
 import { EliminaArtistaDialog } from '@/features/artisti/components/elimina-artista-dialog'
+import { ArtistaDoppioniPanel } from '@/features/artisti/components/artista-doppioni-panel'
+import { ArtistaRepertorioMusicalePanel } from '@/features/musica/components/artista-repertorio-musicale-panel'
 import { useInitialPageLoad } from '@/shared/hooks/useInitialPageLoad'
 import { getArtistaById, getPartecipazioniByArtistaId, updatePartecipazione, deletePartecipazione, deletePartecipazioniMultiple, updateArtista } from '@/features/artisti/services/artisti.service';
 import { getRuoliTipologie, getIndividuazioniByPartecipazioneId, deleteIndividuazioniByPartecipazioneId, getIndividuazioniByPartecipazioneIds, deleteIndividuazioniByPartecipazioneIds } from '@/features/opere/services/opere.service';
@@ -40,6 +42,7 @@ import {
   resolveAmbito,
   shouldShowFineMandato,
   type AmbitoArtista,
+  tipologiaLabel,
 } from '@/features/artisti/lib/artista-display'
 import { dirittiLabelsInOrdine } from '@/features/artisti/lib/diritti-order'
 
@@ -86,7 +89,7 @@ interface Partecipazione {
 export default function ArtistaProfiloPage() {
   const params = useParams()
   const artistaId = params.id as string
-  const { isAdmin, userRole, canWriteOutsideOpere } = useAuth()
+  const { isAdmin, isStaff, userRole, canWriteOutsideOpere } = useAuth()
   const router = useRouter()
   const [showEliminaArtistaDialog, setShowEliminaArtistaDialog] = useState(false)
   const canSeeDatiRiservati = canManageArtistiContatti(userRole)
@@ -457,6 +460,9 @@ export default function ArtistaProfiloPage() {
             </h1>
             {getStatusBadge(artista.stato)}
             {getAmbitoBadge(resolveAmbito(artista.ambito, artista.diritti_attivi))}
+            {artista.tipologia && (
+              <Badge variant="outline">{tipologiaLabel(artista.tipologia)}</Badge>
+            )}
           </div>
           {alerts.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -519,6 +525,8 @@ export default function ArtistaProfiloPage() {
           </div>
         </div>
       </div>
+
+      <ArtistaDoppioniPanel artistaId={artista.id} canMerge={isAdmin} onMerged={fetchArtistaData} />
 
       {/* Dettagli Artista */}
       <Card className="gap-4 py-4">
@@ -749,6 +757,20 @@ export default function ArtistaProfiloPage() {
       <ArtistaReferentiPanel artistaId={artista.id} stato={artista.stato} />
 
       <ArtistaNotePanel artistaId={artista.id} />
+
+      {isStaff && (
+        <ArtistaRepertorioMusicalePanel
+          artista={{
+            id: artista.id,
+            nome: artista.nome,
+            cognome: artista.cognome,
+            nome_arte: artista.nome_arte,
+            codice_fiscale: artista.codice_fiscale,
+            tipologia: artista.tipologia,
+          }}
+          canImport={isStaff}
+        />
+      )}
 
       <ArtistaCastEsternoMatchPanel artistaId={artista.id} ruoli={ruoli} onConverted={fetchArtistaData} />
 

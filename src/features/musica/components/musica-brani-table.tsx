@@ -23,17 +23,19 @@ import { formatArtistaIndividuazione } from '@/features/individuazioni/utils/art
 interface MusicaBraniTableProps {
   lotti: LottoMusica[]
   refreshKey: number
+  /** Repertorio di un artista già filtrato (link «Vedi repertorio» dalla scheda artista). */
+  artistaIniziale?: ArtistaFiltro | null
 }
 
 const TUTTI = '__tutti__'
 
 type ArtistaFiltro = { id: string; nome: string }
 
-export function MusicaBraniTable({ lotti, refreshKey }: MusicaBraniTableProps) {
+export function MusicaBraniTable({ lotti, refreshKey, artistaIniziale = null }: MusicaBraniTableProps) {
   const [ricerca, setRicerca] = useState('')
   const [ricercaDebounced, setRicercaDebounced] = useState('')
   const [lottoId, setLottoId] = useState<string>(TUTTI)
-  const [artista, setArtista] = useState<ArtistaFiltro | null>(null)
+  const [artista, setArtista] = useState<ArtistaFiltro | null>(artistaIniziale)
   const [soloNonAbbinati, setSoloNonAbbinati] = useState(false)
   const [soloDaVerificare, setSoloDaVerificare] = useState(false)
   const [page, setPage] = useState(0)

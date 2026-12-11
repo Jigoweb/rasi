@@ -1853,7 +1853,7 @@ export type Database = {
       tipo_emittente: "tv_generalista" | "tv_tematica" | "streaming" | "pay_tv"
       tipo_opera: "film" | "serie_tv" | "animazione" | "musicale"
       tipo_trasmissione: "prima_visione" | "replica" | "ripetizione"
-      tipologia_enum: "AIE" | "PRODUTTORE"
+      tipologia_enum: "AIE" | "PRODUTTORE" | "AIE_PRODUTTORE"
     }
     CompositeTypes: {
       contatto: {
@@ -2024,7 +2024,7 @@ export const Constants = {
       tipo_emittente: ["tv_generalista", "tv_tematica", "streaming", "pay_tv"],
       tipo_opera: ["film", "serie_tv", "animazione", "musicale"],
       tipo_trasmissione: ["prima_visione", "replica", "ripetizione"],
-      tipologia_enum: ["AIE", "PRODUTTORE"],
+      tipologia_enum: ["AIE", "PRODUTTORE", "AIE_PRODUTTORE"],
     },
   },
 } as const

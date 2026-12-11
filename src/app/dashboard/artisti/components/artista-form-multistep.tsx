@@ -655,6 +655,7 @@ export function ArtistaFormMultistep({ mode, artista, onSubmit, onCancel }: Arti
                 <SelectContent>
                   <SelectItem value="AIE">AIE</SelectItem>
                   <SelectItem value="PRODUTTORE">Produttore</SelectItem>
+                  <SelectItem value="AIE_PRODUTTORE">AIE e Produttore</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />

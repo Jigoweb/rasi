@@ -1,3 +1,5 @@
+const TIPOLOGIE_VALIDE = ['AIE', 'PRODUTTORE', 'AIE_PRODUTTORE'] as const
+
 export type ArtistaSelfUpdateForm = {
   nome: string
   cognome: string
@@ -22,7 +24,7 @@ export type ArtistaSelfUpdatePayload = {
   codice_fiscale: string | null
   data_nascita: string | null
   luogo_nascita: string | null
-  tipologia: 'AIE' | 'PRODUTTORE' | null
+  tipologia: 'AIE' | 'PRODUTTORE' | 'AIE_PRODUTTORE' | null
   contatti: Record<string, unknown>
   indirizzo: Record<string, unknown>
 }
@@ -66,7 +68,7 @@ export function validateArtistaSelfUpdate(
     }
   }
 
-  if (form.tipologia && form.tipologia !== 'AIE' && form.tipologia !== 'PRODUTTORE') {
+  if (form.tipologia && !TIPOLOGIE_VALIDE.includes(form.tipologia as never)) {
     return { ok: false, error: 'Tipologia non valida.' }
   }
 
@@ -88,8 +90,8 @@ export function buildArtistaSelfUpdatePayload(
   const existingIndirizzo = asRecord(existing?.indirizzo)
 
   const tipologia =
-    form.tipologia === 'AIE' || form.tipologia === 'PRODUTTORE'
-      ? form.tipologia
+    TIPOLOGIE_VALIDE.includes(form.tipologia as never)
+      ? (form.tipologia as ArtistaSelfUpdatePayload['tipologia'])
       : null
 
   return {

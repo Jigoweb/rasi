@@ -245,6 +245,7 @@ export function ProfiloDatiTab({ artista, onArtistaUpdated }: Props) {
                       <SelectItem value="none">Non specificata</SelectItem>
                       <SelectItem value="AIE">AIE</SelectItem>
                       <SelectItem value="PRODUTTORE">Produttore</SelectItem>
+                      <SelectItem value="AIE_PRODUTTORE">AIE e Produttore</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

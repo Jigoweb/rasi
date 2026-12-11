@@ -8,6 +8,17 @@ export const AMBITO_LABELS: Record<AmbitoArtista, string> = {
   entrambi: 'Interdisciplinare',
 }
 
+export const TIPOLOGIA_LABELS: Record<string, string> = {
+  AIE: 'AIE',
+  PRODUTTORE: 'Produttore',
+  AIE_PRODUTTORE: 'AIE e Produttore',
+}
+
+export function tipologiaLabel(tipologia: string | null | undefined): string {
+  if (!tipologia) return ''
+  return TIPOLOGIA_LABELS[tipologia] ?? tipologia
+}
+
 export const TERRITORIO_OPTIONS: { value: 'ITA' | 'ITA+' | 'WW' | 'WW-'; label: string }[] = [
   { value: 'ITA', label: 'Italia (ITA)' },
   { value: 'ITA+', label: 'Italia+ (ITA+)' },
