@@ -52,7 +52,7 @@ export default async function ElencoOpereVideoPage({ searchParams }: PageProps) 
         </p>
         <p className="text-anthropic-mid-gray">
           Per ogni opera sono indicati gli artisti RASI che vi hanno partecipato e il loro ruolo. L&apos;elenco
-          viene aggiornato man mano che le opere vengono verificate.
+          comprende film, serie TV e animazione, anche se la scheda è ancora in verifica.
         </p>
       </div>
 
@@ -113,9 +113,16 @@ export default async function ElencoOpereVideoPage({ searchParams }: PageProps) 
           ) : (
             <ul className="divide-y divide-anthropic-light-gray rounded-xl border border-anthropic-light-gray bg-white">
               {risultato.opere.map(opera => (
-                <li key={opera.id} className="p-4 md:p-5">
+                <li key={opera.id} className="relative p-4 md:p-5 hover:bg-[#faf8f3]">
                   <div className="flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between">
-                    <h2 className="font-poppins font-semibold text-anthropic-dark">{opera.titolo}</h2>
+                    <h2 className="font-poppins font-semibold text-anthropic-dark">
+                      <Link
+                        href={`${BASE}/${opera.id}`}
+                        className="after:absolute after:inset-0 hover:text-anthropic-orange focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anthropic-orange"
+                      >
+                        {opera.titolo}
+                      </Link>
+                    </h2>
                     <span className="text-xs text-anthropic-mid-gray">
                       {[etichettaTipo(opera.tipo), opera.anno].filter(Boolean).join(' · ')}
                     </span>

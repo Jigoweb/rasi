@@ -1,7 +1,11 @@
+import { cache } from 'react'
 import { supabaseServer } from '@/shared/lib/supabase-server'
 import {
   REPERTORIO_PAGE_SIZE,
+  idOperaValido,
+  normalizzaDettaglio,
   normalizzaPagina,
+  type RepertorioDettaglio,
   type RepertorioFiltri,
   type RepertorioOpera,
   type RepertorioPagina,
@@ -36,6 +40,19 @@ export async function getRepertorioVideo(filtri: RepertorioFiltri): Promise<Repe
     offset: (filtri.pagina - 1) * REPERTORIO_PAGE_SIZE,
   })
 }
+
+/**
+ * Scheda pubblica di una sola opera. Null se l'id non è un UUID o se l'opera
+ * non è nel repertorio (assente, non video, senza artisti RASI attivi).
+ * cache(): generateMetadata e la pagina condividono la stessa chiamata.
+ */
+export const getRepertorioVideoDettaglio = cache(async (id: string): Promise<RepertorioDettaglio | null> => {
+  if (!idOperaValido(id)) return null
+  const client = supabaseServer as unknown as RpcClient
+  const { data, error } = await client.rpc('repertorio_video_pubblico_dettaglio', { p_id: id })
+  if (error) throw new Error(error.message || 'Scheda opera non disponibile')
+  return normalizzaDettaglio(data)
+})
 
 /** Tutte le opere che rispondono ai filtri, a blocchi da 1000, per l'export. */
 export async function getRepertorioVideoCompleto(filtri: Pick<RepertorioFiltri, 'ricerca' | 'tipo'>): Promise<RepertorioOpera[]> {
