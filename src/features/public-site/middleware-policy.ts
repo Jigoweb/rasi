@@ -1,3 +1,11 @@
+import {
+  AREA_UTILIZZATORI_OPERE,
+  canAccessAreaUtilizzatori,
+  denyAreaPath,
+  isAreaUtilizzatoriPath,
+  landingPathForRole,
+} from "@/features/area-utilizzatori/access";
+
 export type MiddlewareUser = {
   ruolo?: string | null;
   /** Da app_metadata.artista_id. Assente → null, nessun dato artista. */
@@ -19,14 +27,24 @@ export function resolveMiddlewareRedirect(
     ) {
       return null;
     }
-    if (user) return "/dashboard";
+    if (user) return landingPathForRole(user.ruolo);
     return null;
+  }
+
+  if (isAreaUtilizzatoriPath(pathname)) {
+    if (!user) return "/auth";
+    if (pathname === "/utilizzatori" && canAccessAreaUtilizzatori(user.ruolo)) {
+      return AREA_UTILIZZATORI_OPERE;
+    }
+    if (canAccessAreaUtilizzatori(user.ruolo)) return null;
+    return denyAreaPath(user.ruolo);
   }
 
   if (pathname.startsWith("/dashboard")) {
     if (!user) return "/auth";
 
     const role = user.ruolo;
+    if (role === "utilizzatore") return "/utilizzatori";
     if (role === "artista" && !pathname.startsWith("/dashboard/profilo")) {
       return "/dashboard/profilo";
     }

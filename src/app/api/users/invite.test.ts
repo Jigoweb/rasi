@@ -132,6 +132,21 @@ describe('validateUserInvite', () => {
     }
   })
 
+  it.each([true, false])('allows inviting an utilizzatore with email only (admin=%s)', (actorIsAdmin) => {
+    const result = validateUserInvite({
+      actorIsAdmin,
+      email: 'utilizzatore@example.com',
+      ruolo: 'utilizzatore',
+      artista_id: 'non-va-usato',
+    })
+    expect(result).toEqual({
+      ok: true,
+      email: 'utilizzatore@example.com',
+      ruolo: 'utilizzatore',
+      artistaId: null,
+    })
+  })
+
   it('rejects collecting as invitable role', () => {
     const result = validateUserInvite({
       actorIsAdmin: true,

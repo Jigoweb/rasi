@@ -22,6 +22,7 @@ describe('auth-permissions', () => {
       expect(resolveUserRole('tirocinante')).toBe('tirocinante')
       expect(resolveUserRole('collecting')).toBe('collecting')
       expect(resolveUserRole('artista')).toBe('artista')
+      expect(resolveUserRole('utilizzatore')).toBe('utilizzatore')
     })
 
     it('fail-closed to collecting for null/invalid', () => {
@@ -89,6 +90,10 @@ describe('auth-permissions', () => {
     it('collecting has zero privileges', () => {
       expect(getRolePermissions('collecting')).toEqual(NONE)
     })
+
+    it('utilizzatore has zero staff privileges', () => {
+      expect(getRolePermissions('utilizzatore')).toEqual(NONE)
+    })
   })
 
   describe('canEditOpera', () => {
@@ -123,6 +128,7 @@ describe('auth-permissions', () => {
         'tirocinante',
         'collecting',
         'artista',
+        'utilizzatore',
       ])
     })
 
@@ -133,11 +139,13 @@ describe('auth-permissions', () => {
         'tirocinante',
         'collecting',
         'artista',
+        'utilizzatore',
       ])
     })
 
     it('non-managers assign nothing', () => {
       expect(rolesAssignableBy('artista')).toEqual([])
+      expect(rolesAssignableBy('utilizzatore')).toEqual([])
       expect(rolesAssignableBy('collecting')).toEqual([])
       expect(rolesAssignableBy('operatore_base')).toEqual([])
       expect(rolesAssignableBy('tirocinante')).toEqual([])
@@ -152,20 +160,23 @@ describe('auth-permissions', () => {
         'operatore_base',
         'tirocinante',
         'artista',
+        'utilizzatore',
       ])
     })
 
-    it('operatore can invite operator levels and artisti', () => {
+    it('operatore can invite operator levels, artisti and utilizzatori', () => {
       expect(rolesInvitableBy('operatore')).toEqual([
         'operatore',
         'operatore_base',
         'tirocinante',
         'artista',
+        'utilizzatore',
       ])
     })
 
     it('non-managers invite nothing', () => {
       expect(rolesInvitableBy('artista')).toEqual([])
+      expect(rolesInvitableBy('utilizzatore')).toEqual([])
       expect(rolesInvitableBy('collecting')).toEqual([])
       expect(rolesInvitableBy('operatore_base')).toEqual([])
       expect(rolesInvitableBy('tirocinante')).toEqual([])

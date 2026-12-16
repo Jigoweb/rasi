@@ -84,4 +84,46 @@ describe("resolveMiddlewareRedirect", () => {
     expect(resolveMiddlewareRedirect("/contatti", null)).toBeNull();
     expect(resolveMiddlewareRedirect("/news/bando-rasi-2026", null)).toBeNull();
   });
+
+  it("keeps the public video list open and walls the utilizzatore area", () => {
+    const utilizzatore = { ruolo: "utilizzatore" };
+    expect(resolveMiddlewareRedirect("/utilizzatori/elenco-opere-video-interpretate", null)).toBeNull();
+    expect(
+      resolveMiddlewareRedirect("/utilizzatori/elenco-opere-video-interpretate/abc/export", utilizzatore)
+    ).toBeNull();
+    expect(resolveMiddlewareRedirect("/utilizzatori", null)).toBe("/auth");
+    expect(resolveMiddlewareRedirect("/utilizzatori/opere", null)).toBe("/auth");
+    expect(resolveMiddlewareRedirect("/utilizzatori/artisti/abc", null)).toBe("/auth");
+    expect(resolveMiddlewareRedirect("/utilizzatori", utilizzatore)).toBe("/utilizzatori/opere");
+    expect(resolveMiddlewareRedirect("/utilizzatori/opere", utilizzatore)).toBeNull();
+    expect(resolveMiddlewareRedirect("/utilizzatori/artisti", utilizzatore)).toBeNull();
+    expect(resolveMiddlewareRedirect("/auth", utilizzatore)).toBe("/utilizzatori");
+    for (const path of [
+      "/dashboard",
+      "/dashboard/profilo",
+      "/dashboard/artisti",
+      "/dashboard/opere",
+      "/dashboard/utenti",
+      "/dashboard/cms/pages",
+    ]) {
+      expect(resolveMiddlewareRedirect(path, utilizzatore)).toBe("/utilizzatori");
+    }
+  });
+
+  it("keeps staff inside the dashboard and lets them preview the utilizzatore area", () => {
+    const admin = { ruolo: "admin" };
+    expect(resolveMiddlewareRedirect("/dashboard", admin)).toBeNull();
+    expect(resolveMiddlewareRedirect("/dashboard/utenti", admin)).toBeNull();
+    expect(resolveMiddlewareRedirect("/auth", admin)).toBe("/dashboard");
+    expect(resolveMiddlewareRedirect("/utilizzatori", admin)).toBe("/utilizzatori/opere");
+    expect(resolveMiddlewareRedirect("/utilizzatori/artisti", { ruolo: "operatore" })).toBeNull();
+    expect(resolveMiddlewareRedirect("/dashboard/opere", { ruolo: "tirocinante" })).toBeNull();
+    expect(resolveMiddlewareRedirect("/dashboard/artisti", { ruolo: "tirocinante" })).toBe("/dashboard/opere");
+  });
+
+  it("sends artista and other roles away from the utilizzatore area", () => {
+    expect(resolveMiddlewareRedirect("/utilizzatori/opere", { ruolo: "artista" })).toBe("/dashboard/profilo");
+    expect(resolveMiddlewareRedirect("/utilizzatori/artisti", { ruolo: "collecting" })).toBe("/dashboard");
+    expect(resolveMiddlewareRedirect("/dashboard/opere", { ruolo: "artista" })).toBe("/dashboard/profilo");
+  });
 });

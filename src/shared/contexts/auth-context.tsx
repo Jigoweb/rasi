@@ -21,6 +21,7 @@ export const AVAILABLE_ROLES: { value: UserRole; label: string; description: str
   { value: 'tirocinante', label: 'Tirocinante', description: 'Solo sezione Opere, modifica solo le opere non validate', color: 'teal' },
   { value: 'collecting', label: 'Collecting', description: 'Accesso alle funzionalità di collecting', color: 'green' },
   { value: 'artista', label: 'Artista', description: 'Accesso al proprio profilo e repertorio', color: 'orange' },
+  { value: 'utilizzatore', label: 'Utilizzatore', description: 'Sola lettura di opere video e artisti attivi', color: 'sky' },
 ]
 
 interface AuthContextType {
