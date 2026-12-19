@@ -31,6 +31,8 @@ jest.mock('@/features/opere/services/opere.service', () => ({
   getEpisodiByOperaId: jest.fn(async () => ({ data: [], error: null })),
   getRuoliTipologie: jest.fn(async () => ({ data: [], error: null })),
   updatePartecipazione: jest.fn(async () => ({ error: null })),
+  getPartecipazioniCountByOperaId: jest.fn(async () => ({ count: 0, error: null })),
+  getIndividuazioniByOperaId: jest.fn(async () => ({ data: [], error: null })),
 }))
 
 const operaFixture = {
@@ -253,6 +255,7 @@ describe('OperaDetailPage', () => {
       expect(await screen.findByText(/Opera validata: solo un Operatore pro/)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /^Modifica$/ })).toBeDisabled()
       expect(screen.getByRole('button', { name: /Importa da OMDb/ })).toBeDisabled()
+      expect(screen.queryByRole('button', { name: 'Elimina opera' })).not.toBeInTheDocument()
       // né partecipazioni né cast esterno
       expect(screen.queryAllByRole('button', { name: /^Aggiungi$/ })).toHaveLength(0)
       expect(screen.getByRole('button', { name: 'Cambia tipo opera' })).toBeDisabled()
@@ -269,6 +272,7 @@ describe('OperaDetailPage', () => {
       expect(await screen.findByRole('heading', { name: 'Opera Test' })).toBeInTheDocument()
       expect(screen.queryByText(/Opera validata: solo un Operatore pro/)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /^Modifica$/ })).toBeEnabled()
+      expect(screen.queryByRole('button', { name: 'Elimina opera' })).not.toBeInTheDocument()
       // «Aggiungi» di partecipazioni e cast esterno
       expect(screen.getAllByRole('button', { name: /^Aggiungi$/ })).toHaveLength(2)
     })
@@ -284,7 +288,25 @@ describe('OperaDetailPage', () => {
       expect(await screen.findByRole('heading', { name: 'Opera Test' })).toBeInTheDocument()
       expect(screen.queryByText(/Opera validata: solo un Operatore pro/)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /^Modifica$/ })).toBeEnabled()
+      const elimina = screen.getByRole('button', { name: 'Elimina opera' })
+      expect(elimina).toHaveClass('bg-destructive')
+      expect(elimina.parentElement).toBe(screen.getByRole('button', { name: /^Modifica$/ }).parentElement)
     })
+  })
+
+  it('lo staff elimina l\'opera dal gruppo azioni in alto, con la stessa conferma', async () => {
+    const user = userEvent.setup()
+    render(<OperaDetailPage />)
+
+    const elimina = await screen.findByRole('button', { name: 'Elimina opera' })
+    expect(screen.getAllByRole('button', { name: 'Elimina opera' })).toHaveLength(1)
+    expect(elimina).toHaveClass('bg-destructive')
+    expect(elimina.parentElement).toBe(screen.getByRole('button', { name: /^Modifica$/ }).parentElement)
+    expect(screen.queryByText(/Rimuove l'opera dalla banca dati/)).not.toBeInTheDocument()
+
+    await user.click(elimina)
+    expect(await screen.findByRole('heading', { name: 'Conferma eliminazione' })).toBeInTheDocument()
+    expect(screen.getByText(/Stai per eliminare l'opera/)).toBeInTheDocument()
   })
 })
 
