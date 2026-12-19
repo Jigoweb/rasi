@@ -1,4 +1,5 @@
 import { supabase } from '@/shared/lib/supabase'
+import { readAppMetadataRole } from '@/shared/lib/auth-permissions'
 
 interface EmailPasswordCredentials {
     email: string;
@@ -30,6 +31,12 @@ export const signUpWithPassword = async (credentials: EmailPasswordCredentials) 
 export const signInWithPassword = async (credentials: EmailPasswordCredentials) => {
   const { error } = await supabase.auth.signInWithPassword(credentials)
   return { error }
+}
+
+/** Ruolo appena letto da app_metadata, dopo un login riuscito. */
+export const readSignedInRole = async (): Promise<string | null> => {
+  const { data: { user } } = await supabase.auth.getUser()
+  return readAppMetadataRole(user?.app_metadata)
 }
 
 /**

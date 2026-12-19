@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { signInWithGoogle, signInWithPassword, signUpWithPassword } from '../services/auth.service'
+import { landingPathForRole } from '@/features/area-utilizzatori/access'
+import { readSignedInRole, signInWithGoogle, signInWithPassword, signUpWithPassword } from '../services/auth.service'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
 import { Button } from '@/shared/components/ui/button'
@@ -37,7 +38,7 @@ export function AuthForm() {
         if (error) {
           setMessage(error.message ?? 'Credenziali non valide')
         } else {
-          router.push('/dashboard')
+          router.push(landingPathForRole(await readSignedInRole()))
         }
       }
     } catch (error: unknown) {

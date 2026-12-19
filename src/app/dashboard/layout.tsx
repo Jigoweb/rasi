@@ -29,7 +29,7 @@ import {
 } from 'lucide-react'
 import { contaOpereDaApprovare } from '@/features/approvazioni/services/approvazioni.service'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 
@@ -40,10 +40,17 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
+  const router = useRouter()
   const { user, loading, signOut, userRole, isAdmin, isArtista, isTirocinante, isStaff, canManageUsers } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   // Opere con modifiche di Operatori base e Tirocinanti da rivedere (fase 2b).
   const [daApprovare, setDaApprovare] = useState(0)
+
+  useEffect(() => {
+    if (!loading && userRole === 'utilizzatore') {
+      router.replace('/utilizzatori')
+    }
+  }, [loading, userRole, router])
 
   useEffect(() => {
     if (!isStaff) return
@@ -114,11 +121,12 @@ export default function DashboardLayout({
       case 'orange': return 'bg-orange-100 text-orange-800'
       case 'indigo': return 'bg-indigo-100 text-indigo-800'
       case 'teal': return 'bg-teal-100 text-teal-800'
+      case 'sky': return 'bg-sky-100 text-sky-800'
       default: return 'bg-gray-100 text-gray-800'
     }
   }
 
-  if (loading) {
+  if (loading || userRole === 'utilizzatore') {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />

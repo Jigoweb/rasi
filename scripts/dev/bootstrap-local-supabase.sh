@@ -62,12 +62,14 @@ for f in $(ls supabase/migrations/*.sql | sort); do
     echo "   SKIP (known drift) $name"
     continue
   fi
-  if psql_run -v ON_ERROR_STOP=1 < "$f" >/tmp/rasi_mig.log 2>&1; then
+  log="$(mktemp)"
+  if psql_run -v ON_ERROR_STOP=1 < "$f" >"$log" 2>&1; then
     echo "   ok   $name"
   else
     echo "   WARN failed, continuing: $name"
-    tail -3 /tmp/rasi_mig.log | sed 's/^/        /'
+    tail -3 "$log" | sed 's/^/        /'
   fi
+  rm -f "$log"
 done
 
 echo ">> Granting standard Supabase privileges to API roles"
@@ -78,6 +80,29 @@ GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO anon, authenticated, service_role;
+SQL
+
+echo ">> Re-closing service_role-only functions opened by the blanket grant"
+psql_run -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
+DO $$
+DECLARE
+  fn text;
+  proc regprocedure;
+BEGIN
+  FOREACH fn IN ARRAY ARRAY[
+    'public.artisti_area_utilizzatori(text, integer, integer)',
+    'public.artisti_area_utilizzatori_dettaglio(uuid)',
+    'public.repertorio_video_pubblico(text, text, integer, integer)',
+    'public.repertorio_video_pubblico_dettaglio(uuid)'
+  ]
+  LOOP
+    proc := to_regprocedure(fn);
+    IF proc IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', proc);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', proc);
+    END IF;
+  END LOOP;
+END $$;
 SQL
 
 echo ">> Creating confirmed admin test user ($TEST_EMAIL)"

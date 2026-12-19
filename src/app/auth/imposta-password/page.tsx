@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { landingPathForRole } from '@/features/area-utilizzatori/access'
+import { readAppMetadataRole } from '@/shared/lib/auth-permissions'
 import { supabase } from '@/shared/lib/supabase-client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
@@ -70,8 +72,12 @@ export default function ImpostaPasswordPage() {
       if (updateError) throw updateError
 
       setSuccess(true)
-      // Dopo 2 secondi reindirizza al profilo artista
-      setTimeout(() => router.replace('/dashboard/profilo'), 2000)
+      const { data: { user: freshUser } } = await supabase.auth.getUser()
+      const destinazione = landingPathForRole(readAppMetadataRole(freshUser?.app_metadata))
+      // L'utilizzatore entra nella propria area. Gli altri ruoli restano sul profilo,
+      // come prima dell'area utilizzatori.
+      const path = destinazione === '/utilizzatori' ? '/utilizzatori' : '/dashboard/profilo'
+      setTimeout(() => router.replace(path), 2000)
     } catch (err: any) {
       setError(err.message ?? 'Errore durante il salvataggio della password.')
     } finally {

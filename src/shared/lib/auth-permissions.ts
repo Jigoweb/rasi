@@ -13,6 +13,7 @@ export type UserRole =
   | 'tirocinante'
   | 'collecting'
   | 'artista'
+  | 'utilizzatore'
 
 export const VALID_USER_ROLES: UserRole[] = [
   'admin',
@@ -21,6 +22,7 @@ export const VALID_USER_ROLES: UserRole[] = [
   'tirocinante',
   'collecting',
   'artista',
+  'utilizzatore',
 ]
 
 export type RolePermissions = {
@@ -190,7 +192,7 @@ export function rolesAssignableBy(actorRole: UserRole): UserRole[] {
     return [...VALID_USER_ROLES]
   }
   if (actorRole === 'operatore') {
-    return ['operatore', 'operatore_base', 'tirocinante', 'collecting', 'artista']
+    return ['operatore', 'operatore_base', 'tirocinante', 'collecting', 'artista', 'utilizzatore']
   }
   return []
 }
@@ -198,13 +200,14 @@ export function rolesAssignableBy(actorRole: UserRole): UserRole[] {
 /**
  * Ruoli che l'attore può assegnare in un invito email.
  * Più stretto di rolesAssignableBy: collecting non è invitabile.
+ * L'utilizzatore si invita con la sola email, senza artista_id.
  */
 export function rolesInvitableBy(actorRole: UserRole): UserRole[] {
   if (actorRole === 'admin') {
-    return ['admin', 'operatore', 'operatore_base', 'tirocinante', 'artista']
+    return ['admin', 'operatore', 'operatore_base', 'tirocinante', 'artista', 'utilizzatore']
   }
   if (actorRole === 'operatore') {
-    return ['operatore', 'operatore_base', 'tirocinante', 'artista']
+    return ['operatore', 'operatore_base', 'tirocinante', 'artista', 'utilizzatore']
   }
   return []
 }

@@ -15,6 +15,7 @@ jest.mock('../services/auth.service', () => ({
   signUpWithPassword: jest.fn(),
   signInWithPassword: jest.fn(),
   signInWithGoogle: jest.fn(),
+  readSignedInRole: jest.fn(),
 }));
 
 describe('AuthForm', () => {
@@ -27,6 +28,7 @@ describe('AuthForm', () => {
     (authService.signInWithPassword as jest.Mock).mockResolvedValue({ error: null });
     (authService.signUpWithPassword as jest.Mock).mockResolvedValue({ error: null });
     (authService.signInWithGoogle as jest.Mock).mockResolvedValue({ error: null });
+    (authService.readSignedInRole as jest.Mock).mockResolvedValue(null);
     jest.clearAllMocks();
   });
 
@@ -56,6 +58,18 @@ describe('AuthForm', () => {
         password: 'password123',
       });
       expect(mockRouter.push).toHaveBeenCalledWith('/dashboard');
+    });
+  });
+
+  it('sends an utilizzatore to the utilizzatore area after sign-in', async () => {
+    (authService.readSignedInRole as jest.Mock).mockResolvedValue('utilizzatore');
+    render(<AuthForm />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'uso@example.com' } });
+    fireEvent.change(screen.getByTestId('password-input'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Accedi/i }));
+
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith('/utilizzatori');
     });
   });
 

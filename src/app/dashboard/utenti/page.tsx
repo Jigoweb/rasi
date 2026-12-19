@@ -453,6 +453,7 @@ export default function UtentiPage() {
       case 'orange': return 'bg-orange-100 text-orange-800 border-orange-200'
       case 'indigo': return 'bg-indigo-100 text-indigo-800 border-indigo-200'
       case 'teal': return 'bg-teal-100 text-teal-800 border-teal-200'
+      case 'sky': return 'bg-sky-100 text-sky-800 border-sky-200'
       default: return 'bg-gray-100 text-gray-800 border-gray-200'
     }
   }
@@ -465,6 +466,7 @@ export default function UtentiPage() {
       case 'tirocinante': return <GraduationCap className="h-4 w-4" />
       case 'collecting': return <Building2 className="h-4 w-4" />
       case 'artista': return <Music2 className="h-4 w-4" />
+      case 'utilizzatore': return <Users className="h-4 w-4" />
       default: return <Users className="h-4 w-4" />
     }
   }
