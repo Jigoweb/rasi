@@ -289,6 +289,24 @@ describe('applyMapping con transforms', () => {
     expect(out[0].data_trasmissione).toBe('2025-12-31')
   })
 
+  it('normalizza data_inizio GG/MM/AAAA anche senza transform salvato', () => {
+    const rows = [{ data_inizio: '01/04/2024', Titolo: 'X' }]
+    const mapping = { data_inizio: 'data_inizio', Titolo: 'titolo' }
+    const out = applyMapping(rows, mapping, ctx)
+    expect(out[0].data_inizio).toBe('2024-04-01')
+  })
+
+  it('salta le intestazioni ripetute con SALES_START_PERIOD', () => {
+    const rows = [
+      { data_inizio: '01/04/2024', Titolo: 'Film' },
+      { data_inizio: 'SALES_START_PERIOD', Titolo: 'TITOLO ITALIANO' },
+    ]
+    const mapping = { data_inizio: 'data_inizio', Titolo: 'titolo' }
+    const out = applyMapping(rows, mapping, ctx)
+    expect(out).toHaveLength(1)
+    expect(out[0].data_inizio).toBe('2024-04-01')
+  })
+
   it('rule coalesce: applica il transform della colonna sorgente vincente', () => {
     const rows = [{ date_a: '', date_b: '12/31/2025', Titolo: 'X' }]
     const mapping = { Titolo: 'titolo' }

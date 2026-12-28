@@ -87,7 +87,11 @@ describe('loadProgrammazioniOperationalSnapshot', () => {
       'campagna-uploading',
       'campagna-review',
     ])
-    expect(getLatestUploadJobsForCampagne).toHaveBeenCalledWith(['campagna-uploading'])
+    expect(getLatestUploadJobsForCampagne).toHaveBeenCalledWith([
+      'campagna-running',
+      'campagna-uploading',
+      'campagna-review',
+    ])
     expect(getProcessingProgress).not.toHaveBeenCalled()
   })
 
@@ -124,6 +128,31 @@ describe('loadProgrammazioniOperationalSnapshot', () => {
       programmazioni_totali: 10,
     })
     expect(snapshot.processingProgressMap['campagna-running']).toBeUndefined()
+  })
+
+  it('loads the latest upload job even when the campaign is already in error', async () => {
+    const campagne = [
+      campaign({ id: 'campagna-error', stato: 'error', programmazioni_count: 0 }),
+    ]
+    const getLatestUploadJobsForCampagne = jest.fn().mockResolvedValue({
+      data: [uploadJob({
+        campagna_programmazione_id: 'campagna-error',
+        stato: 'error',
+        error: 'Caricamento non riuscito: riga 3, campo data_inizio: valore non valido «non-una-data».',
+      })],
+      error: null,
+    })
+
+    const snapshot = await loadProgrammazioniOperationalSnapshot({
+      workerMode: true,
+      getCampagneProgrammazione: jest.fn().mockResolvedValue({ data: campagne, error: null }),
+      getLatestProcessingJobsForCampagne: jest.fn().mockResolvedValue({ data: [], error: null }),
+      getLatestUploadJobsForCampagne,
+      getProcessingProgress: jest.fn(),
+    })
+
+    expect(getLatestUploadJobsForCampagne).toHaveBeenCalledWith(['campagna-error'])
+    expect(snapshot.uploadJobs[0]?.error).toContain('non-una-data')
   })
 
   it('derives interrupted campaigns from the same operational snapshot', async () => {

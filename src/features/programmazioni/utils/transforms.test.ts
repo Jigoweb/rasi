@@ -1,5 +1,5 @@
 // Jest globals — project uses Jest, not Vitest as plan suggested
-import { applyTransform, isKnownTransform, TRANSFORMS, TRANSFORM_LABELS, transformsForField, suggestDateTransform, isDateTargetField, parseIsoLikeDate, parseTimeValue, repairMojibake, rescueDateTimeTransform } from './transforms'
+import { applyTransform, isKnownTransform, TRANSFORMS, TRANSFORM_LABELS, transformsForField, suggestDateTransform, isDateTargetField, parseIsoLikeDate, parseTimeValue, repairMojibake, rescueDateTimeTransform, normalizeImportDate } from './transforms'
 
 describe('hhmmss_to_minutes', () => {
   it('converts HH:MM:SS to minutes (rounded)', () => {
@@ -351,6 +351,24 @@ describe('excel_fraction_to_time', () => {
 
   it('returns null for non-numeric', () => {
     expect(applyTransform('excel_fraction_to_time', 'foo')).toBeNull()
+  })
+})
+
+describe('normalizeImportDate', () => {
+  it('legge GG/MM/AAAA come data italiana, incluso 01/04/2024', () => {
+    expect(normalizeImportDate('01/04/2024')).toBe('2024-04-01')
+    expect(normalizeImportDate('01-04-2024')).toBe('2024-04-01')
+  })
+
+  it('accetta YYYY-MM-DD e i seriali Excel', () => {
+    expect(normalizeImportDate('2024-04-01')).toBe('2024-04-01')
+    expect(normalizeImportDate(45383)).toBe('2024-04-01')
+    expect(normalizeImportDate('45383')).toBe('2024-04-01')
+  })
+
+  it('scarta valori testuali non validi come SALES_START_PERIOD', () => {
+    expect(normalizeImportDate('SALES_START_PERIOD')).toBeNull()
+    expect(normalizeImportDate('dic-24')).toBeNull()
   })
 })
 

@@ -50,6 +50,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import { clickableRowClassName, handleClickableRowKeyDown } from '@/shared/lib/clickable-row'
 import type { UploadJobSnapshot } from '@/features/programmazioni/services/programmazioni-upload-worker.service'
+import { formatUploadJobError } from '@/features/programmazioni/utils/upload-error'
 import ProgrammazioneStatusBadge from './ProgrammazioneStatusBadge'
 
 type ProgressCount = {
@@ -234,6 +235,7 @@ export default function ProgrammazioniTable({
                   const isCompleted = rowState.badge === 'individuata'
                   const workflowStep = getWorkflowStep(rowState)
                   const isSelected = selectedIds?.has(campagna.id) ?? false
+                  const uploadErrorDetail = getVisibleUploadError(campagna, rowState, uploadJobMap?.[campagna.id])
 
                   return (
                     <TableRow
@@ -255,7 +257,7 @@ export default function ProgrammazioniTable({
                           />
                         </TableCell>
                       )}
-                      <TableCell className="py-4">
+                      <TableCell className="py-4 min-w-[18rem] max-w-xl">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-foreground">{campagna.nome}</span>
                           <CampagnaInfoTooltip
@@ -263,9 +265,13 @@ export default function ProgrammazioniTable({
                             processingProgressMap={processingProgressMap}
                             loadingProgressMap={loadingProgressMap}
                             fetchProcessingProgress={fetchProcessingProgress}
+                            uploadErrorDetail={uploadErrorDetail}
                             detailed
                           />
                         </div>
+                        {uploadErrorDetail && (
+                          <p className="mt-1 max-w-xl whitespace-normal break-words text-xs text-red-600">{uploadErrorDetail}</p>
+                        )}
                       </TableCell>
                       <TableCell className="py-4">
                         <div className="flex items-center gap-2">
@@ -329,6 +335,7 @@ export default function ProgrammazioniTable({
               const isCompleted = rowState.badge === 'individuata'
               const workflowStep = getWorkflowStep(rowState)
               const isSelected = selectedIds?.has(campagna.id) ?? false
+              const uploadErrorDetail = getVisibleUploadError(campagna, rowState, uploadJobMap?.[campagna.id])
 
               return (
                 <Card
@@ -359,8 +366,12 @@ export default function ProgrammazioniTable({
                           processingProgressMap={processingProgressMap}
                           loadingProgressMap={loadingProgressMap}
                           fetchProcessingProgress={fetchProcessingProgress}
+                          uploadErrorDetail={uploadErrorDetail}
                         />
                       </div>
+                      {uploadErrorDetail && (
+                        <p className="mt-2 text-xs text-red-600 wrap-break-word">{uploadErrorDetail}</p>
+                      )}
                       <div className="mt-1 text-sm text-gray-600 flex items-center gap-2">
                         <Tv className="h-4 w-4 text-gray-400" />
                         <span>{campagna.emittenti?.nome || '—'}</span>
@@ -604,6 +615,7 @@ interface CampagnaInfoTooltipProps {
   processingProgressMap: Record<string, ProcessingProgress | null>
   loadingProgressMap: Record<string, boolean>
   fetchProcessingProgress: (campagnaId: string) => void
+  uploadErrorDetail?: string
   detailed?: boolean
 }
 
@@ -612,6 +624,7 @@ function CampagnaInfoTooltip({
   processingProgressMap,
   loadingProgressMap,
   fetchProcessingProgress,
+  uploadErrorDetail,
   detailed = false,
 }: CampagnaInfoTooltipProps) {
   if (!detailed) {
@@ -637,10 +650,10 @@ function CampagnaInfoTooltip({
                 <p className="text-xs">{campagna.descrizione}</p>
               </div>
             )}
-            {campagna.stato === 'error' && getCampagnaLastError(campagna) && (
+            {uploadErrorDetail && (
               <div className="pt-1 border-t">
                 <p className="text-xs font-medium text-red-500">Errore:</p>
-                <p className="text-xs text-red-400">{getCampagnaLastError(campagna)}</p>
+                <p className="text-xs text-red-400">{uploadErrorDetail}</p>
               </div>
             )}
           </div>
@@ -688,7 +701,7 @@ function CampagnaInfoTooltip({
               {campagna.stato === 'bozza' && 'La campagna è stata creata ma non sono ancora stati caricati dati. Utilizza il pulsante "Carica Dati" per importare un file CSV o Excel.'}
               {campagna.stato === 'in_review' && 'I dati sono stati caricati correttamente. Puoi procedere con la creazione delle individuazioni oppure caricare ulteriori file per aggiungere altri record.'}
               {campagna.stato === 'individuata' && 'Il processo di individuazione è stato completato con successo. Le individuazioni sono state create e sono pronte per la revisione.'}
-              {campagna.stato === 'error' && 'Si è verificato un errore durante l\'elaborazione. Verifica i dati e riprova il caricamento.'}
+              {(campagna.stato === 'error' || Boolean(uploadErrorDetail)) && 'Si è verificato un errore durante il caricamento. Controlla il dettaglio qui sotto, correggi il file e riprova.'}
               {campagna.stato === 'in_corso' && 'Esiste una campagna individuazione in corso o interrotta per questi dati. Gestiscila dalla pagina Individuazioni.'}
               {campagna.stato === 'uploading' && 'Caricamento dati in corso. Attendere il completamento...'}
             </p>
@@ -702,10 +715,10 @@ function CampagnaInfoTooltip({
               />
             )}
 
-            {campagna.stato === 'error' && getCampagnaLastError(campagna) && (
+            {uploadErrorDetail && (
               <div className="pt-2 border-t border-red-500/30">
                 <p className="font-medium text-sm text-red-300 mb-1">Dettaglio errore:</p>
-                <p className="text-xs text-red-200/90 wrap-break-word">{getCampagnaLastError(campagna)}</p>
+                <p className="text-xs text-red-200/90 wrap-break-word">{uploadErrorDetail}</p>
               </div>
             )}
           </div>
@@ -895,6 +908,23 @@ function SecondaryActions({
 
 function getCampagnaLastError(campagna: CampagnaProgrammazione): string | undefined {
   return (campagna as CampagnaWithRuntimeError).last_error
+}
+
+function getVisibleUploadError(
+  campagna: CampagnaProgrammazione,
+  rowState: ProgrammazioneRowState,
+  uploadJob?: UploadJobSnapshot | null,
+): string | undefined {
+  const raw = getCampagnaLastError(campagna) || uploadJob?.error || (
+    rowState.badge === 'upload_error' || rowState.badge === 'error' || campagna.stato === 'error'
+      ? rowState.blockingReason
+      : undefined
+  )
+  if (!raw) return undefined
+  if (rowState.badge !== 'upload_error' && rowState.badge !== 'error' && campagna.stato !== 'error' && uploadJob?.stato !== 'error' && uploadJob?.stato !== 'cancelled') {
+    return undefined
+  }
+  return formatUploadJobError(raw)
 }
 
 function formatDate(dateString: string): string {

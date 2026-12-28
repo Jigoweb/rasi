@@ -151,6 +151,57 @@ describe('upload programmazioni runner', () => {
     )
   })
 
+  it('mette la campagna in errore e registra un messaggio con riga e valore se una data non è valida', async () => {
+    const patchCalls: QueryCall[] = []
+    const releasedStates: string[] = []
+    const csv = 'titolo,data_inizio\nFilm A,non-una-data\n'
+
+    ;(supabaseModule.supabaseService as any).rpc = async (_name: string, args: { p_new_stato?: string }) => {
+      if (args?.p_new_stato) releasedStates.push(args.p_new_stato)
+      return { data: { success: true }, error: null }
+    }
+    ;(supabaseModule.supabaseService as any).from = (table: string) => {
+      if (table === 'upload_jobs') return createPatchQuery(patchCalls)
+      if (table === 'programmazioni') return createUpsertQuery([])
+      throw new Error(`Unexpected table ${table}`)
+    }
+    ;(supabaseModule.supabaseService as any).storage = {
+      from: () => ({
+        download: async () => ({
+          data: {
+            arrayBuffer: async () => {
+              const encoded = new TextEncoder().encode(csv)
+              return encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength)
+            },
+          },
+          error: null,
+        }),
+        remove: async () => ({ error: null }),
+      }),
+    }
+
+    await runner.runUploadProgrammazioniJob({
+      jobId: 'job-bad-date',
+      campagneProgrammazioneId: 'campagna-1',
+      userId: 'user-1',
+      emittenteId: 'emittente-1',
+      storagePath: 'user-1/campagna-1/file.csv',
+      fileName: 'file.csv',
+      mappingSnapshot: { kind: 'legacy_template' },
+      chunkSize: 500,
+    })
+
+    assert.equal(releasedStates.includes('error'), true)
+    const errorPatch = patchCalls.find((call) =>
+      call.method === 'update' && (call.args[0] as { stato?: unknown }).stato === 'error'
+    )
+    assert.ok(errorPatch)
+    const message = String((errorPatch.args[0] as { error?: unknown }).error)
+    assert.match(message, /riga 2/)
+    assert.match(message, /data_inizio/)
+    assert.match(message, /non-una-data/)
+  })
+
   it('does not select inserted row ids for every uploaded chunk', async () => {
     const upsertCalls: QueryCall[] = []
     let selectedInsertedIds = false

@@ -55,15 +55,12 @@ export async function loadProgrammazioniOperationalSnapshot(
   }
 
   const campagneIds = campagne.map(campagna => campagna.id)
-  const uploadingIds = campagne
-    .filter(campagna => campagna.stato === 'uploading')
-    .map(campagna => campagna.id)
 
   const [processingJobsResult, uploadJobsResult] = await Promise.all([
     deps.getLatestProcessingJobsForCampagne(campagneIds),
-    uploadingIds.length > 0
-      ? deps.getLatestUploadJobsForCampagne(uploadingIds)
-      : Promise.resolve({ data: [], error: null }),
+    // Anche i job già conclusi: dopo un fallimento la campagna può essere
+    // `error` o `in_review`, e senza l'ultimo job l'operatore non vede il motivo.
+    deps.getLatestUploadJobsForCampagne(campagneIds),
   ])
 
   const processingJobs = processingJobsResult.data ?? []

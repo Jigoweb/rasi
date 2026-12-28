@@ -9,7 +9,7 @@ import { applyDurataDaOrari } from '../lib/durata-da-orari.js'
 import {
   applyTransform as applySharedTransform,
   isKnownTransform,
-  parseIsoLikeDate,
+  normalizeImportDate,
   parseTimeValue,
   repairMojibake,
   rescueDateTimeTransform,
@@ -151,6 +151,31 @@ export interface UnparsedValuesCollector {
 
 const UNPARSED_TRACKED_FIELDS = new Set(['data_trasmissione', 'data_inizio', 'data_fine', 'ora_inizio', 'ora_fine'])
 const UNPARSED_MAX_ESEMPI = 5
+const DATE_FIELDS = new Set(['data_trasmissione', 'data_inizio', 'data_fine'])
+const REPEATED_HEADER_TOKENS = new Set([
+  'sales_start_period',
+  'sales_end_period',
+  'retail_price',
+  'sales_count',
+  'tipologia_desc',
+  'titolo italiano',
+  'data_inizio',
+  'data_fine',
+  'data_trasmissione',
+  'titolo',
+  'title',
+])
+
+export interface InvalidDateIssue {
+  riga: number
+  campo: string
+  valore: string
+}
+
+export interface BuildPayloadsOptions {
+  unparsed?: UnparsedValuesCollector
+  invalidDates?: InvalidDateIssue[]
+}
 
 function recordUnparsed(collector: UnparsedValuesCollector | undefined, field: string, raw: unknown) {
   if (!collector || !UNPARSED_TRACKED_FIELDS.has(field)) return
@@ -165,11 +190,51 @@ export function buildProgrammazioniPayloads(
   snapshot: UploadMappingSnapshot,
   context: ProgrammazioneImportContext,
   startRowIndex = 1,
-  unparsed?: UnparsedValuesCollector
+  unparsedOrOptions?: UnparsedValuesCollector | BuildPayloadsOptions
 ): ProgrammazioneImportPayload[] {
+  const options = normalizeBuildOptions(unparsedOrOptions)
   return rows
-    .map((row, index) => buildProgrammazionePayload(row, snapshot, context, startRowIndex + index, unparsed))
+    .map((row, index) => buildProgrammazionePayload(row, snapshot, context, startRowIndex + index, options))
     .filter((row): row is ProgrammazioneImportPayload => row !== null)
+}
+
+function normalizeBuildOptions(
+  unparsedOrOptions?: UnparsedValuesCollector | BuildPayloadsOptions
+): BuildPayloadsOptions {
+  if (!unparsedOrOptions) return {}
+  if ('unparsed' in unparsedOrOptions || 'invalidDates' in unparsedOrOptions) {
+    return unparsedOrOptions as BuildPayloadsOptions
+  }
+  return { unparsed: unparsedOrOptions as UnparsedValuesCollector }
+}
+
+/** Riga Excel/CSV: la prima riga dati è la 2 se c'è l'intestazione. */
+export function fileRowNumber(dataRowIndex: number): number {
+  return dataRowIndex + 1
+}
+
+export function isRepeatedHeaderRow(row: Record<string, unknown>): boolean {
+  let keyMatches = 0
+  let headerTokenHits = 0
+  for (const [key, value] of Object.entries(row)) {
+    if (value === null || value === undefined || value === '') continue
+    const text = String(value).trim()
+    const lowered = text.toLowerCase()
+    if (lowered === key.trim().toLowerCase()) keyMatches += 1
+    if (lowered === 'sales_start_period' || lowered === 'sales_end_period') return true
+    if (REPEATED_HEADER_TOKENS.has(lowered)) headerTokenHits += 1
+  }
+  return keyMatches >= 2 || headerTokenHits >= 2
+}
+
+export function formatInvalidDateIssues(issues: InvalidDateIssue[]): string {
+  const shown = issues.slice(0, 5)
+  const details = shown
+    .map((issue) => `riga ${issue.riga}, campo ${issue.campo}: valore non valido «${issue.valore}»`)
+    .join('; ')
+  const extra = issues.length > shown.length ? ` e altre ${issues.length - shown.length} date non valide` : ''
+  const label = issues.length === 1 ? '1 data non valida' : `${issues.length} date non valide`
+  return `Caricamento non riuscito: ${label}. ${details}${extra}. Usa il formato GG/MM/AAAA oppure AAAA-MM-GG.`
 }
 
 function buildProgrammazionePayload(
@@ -177,8 +242,10 @@ function buildProgrammazionePayload(
   snapshot: UploadMappingSnapshot,
   context: ProgrammazioneImportContext,
   rowIndex: number,
-  unparsed?: UnparsedValuesCollector
+  options: BuildPayloadsOptions
 ): ProgrammazioneImportPayload | null {
+  if (isRepeatedHeaderRow(row)) return null
+
   const payload: Record<string, unknown> = {
     campagna_programmazione_id: context.campagnaProgrammazioneId,
     emittente_id: context.emittenteId,
@@ -186,9 +253,9 @@ function buildProgrammazionePayload(
   }
 
   if (snapshot.kind === 'apply_existing') {
-    applyConfiguredMapping(row, payload, snapshot.mapping, unparsed)
+    applyConfiguredMapping(row, payload, snapshot.mapping, options, fileRowNumber(rowIndex))
   } else {
-    applyLegacyTemplate(row, payload)
+    applyLegacyTemplate(row, payload, options, fileRowNumber(rowIndex))
   }
 
   payload.titolo = normalizeTitle(String(payload.titolo ?? ''))
@@ -220,8 +287,10 @@ function applyConfiguredMapping(
   row: Record<string, unknown>,
   payload: Record<string, unknown>,
   config: ImportMappingConfig,
-  unparsed?: UnparsedValuesCollector
+  options: BuildPayloadsOptions,
+  fileRow: number
 ) {
+  const unparsed = options.unparsed
   const reverseMap: Record<string, string> = {}
   for (const [source, target] of Object.entries(config.mapping ?? {})) {
     if (target && TEMPLATE_FIELDS_SET.has(target)) reverseMap[target] = source
@@ -250,18 +319,46 @@ function applyConfiguredMapping(
     )
     const coerced = coerce(field, transformed)
     if (coerced !== undefined) payload[field] = coerced
-    else if (!isBlankValue(cleaned)) recordUnparsed(unparsed, field, cleaned)
+    else if (!isBlankValue(cleaned)) {
+      recordUnparsed(unparsed, field, cleaned)
+      recordInvalidDate(options.invalidDates, field, cleaned, fileRow)
+    }
   }
 }
 
-function applyLegacyTemplate(row: Record<string, unknown>, payload: Record<string, unknown>) {
+function applyLegacyTemplate(
+  row: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  options: BuildPayloadsOptions,
+  fileRow: number
+) {
   for (const key of Object.keys(row)) {
     const normalizedKey = normalizeKey(key)
     if (TEMPLATE_FIELDS_SET.has(normalizedKey)) {
-      const coerced = coerce(normalizedKey, row[key])
+      const rawValue = row[key]
+      const cleaned = isAbsentMarker(rawValue) ? null : rawValue
+      const coerced = coerce(normalizedKey, cleaned)
       if (coerced !== undefined) payload[normalizedKey] = coerced
+      else if (!isBlankValue(cleaned)) {
+        recordUnparsed(options.unparsed, normalizedKey, cleaned)
+        recordInvalidDate(options.invalidDates, normalizedKey, cleaned, fileRow)
+      }
     }
   }
+}
+
+function recordInvalidDate(
+  issues: InvalidDateIssue[] | undefined,
+  field: string,
+  raw: unknown,
+  fileRow: number
+) {
+  if (!issues || !DATE_FIELDS.has(field)) return
+  issues.push({
+    riga: fileRow,
+    campo: field,
+    valore: String(raw).slice(0, 80),
+  })
 }
 
 export function computeImportRowUid(
@@ -305,8 +402,6 @@ function resolveFieldValueWithSource(
   return { value: undefined, source: null }
 }
 
-const DATE_FIELDS = new Set(['data_trasmissione', 'data_inizio', 'data_fine'])
-
 /**
  * Anno-mese (`2024-12`, `2024/12`) → primo giorno del mese. I report mensili
  * delle piattaforme (es. PLEX «Timestamp Month») indicano il periodo: prima il
@@ -328,9 +423,10 @@ function coerce(field: string, value: unknown): unknown {
     return coerceTime(value)
   }
   if (DATE_FIELDS.has(field)) {
-    // ISO (anche con l'ora) e anno-mese; gli altri formati passano come prima.
-    const isoLike = parseIsoLikeDate(value) ?? yearMonthToFirstDay(value)
-    if (isoLike) return isoLike
+    // Sempre ISO prima di Postgres: GG/MM/AAAA, GG-MM-AAAA, seriali Excel.
+    // I valori non riconosciuti non passano come testo (evita DateStyle MDY
+    // e «invalid input syntax for type date»).
+    return normalizeImportDate(value) ?? undefined
   }
   if (INTEGER_FIELDS.has(field)) {
     const numberValue = Number(String(value).replace(',', '.'))
