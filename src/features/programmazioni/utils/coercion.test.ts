@@ -38,6 +38,14 @@ describe('validateDate', () => {
     expect(validateDate('2015-06-01')).toBe('2015-06-01')
     expect(validateDate('6/1/15')).toBe('2015-01-06')
   })
+  it('legge le date italiane GG/MM/AAAA senza invertire giorno e mese', () => {
+    expect(validateDate('01/04/2024')).toBe('2024-04-01')
+    expect(validateDate('01-04-2024')).toBe('2024-04-01')
+  })
+  it('converte i seriali Excel e scarta i valori non data', () => {
+    expect(validateDate(45383)).toBe('2024-04-01')
+    expect(validateDate('SALES_START_PERIOD')).toBeUndefined()
+  })
   it('anno-mese diventa il primo giorno del mese (report mensili, es. PLEX)', () => {
     expect(validateDate('2024-12')).toBe('2024-12-01')
     expect(validateDate('2024/3')).toBe('2024-03-01')

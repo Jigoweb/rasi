@@ -227,6 +227,69 @@ export function parseIsoLikeDate(value: unknown): string | null {
   return null
 }
 
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  const dt = new Date(Date.UTC(year, month - 1, day))
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day
+}
+
+function toIsoDate(year: number, month: number, day: number): string | null {
+  if (!isValidCalendarDate(year, month, day)) return null
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+function excelSerialNumberToIso(value: number): string | null {
+  const result = TRANSFORMS.excel_serial_to_iso(value)
+  return typeof result === 'string' ? result : null
+}
+
+/**
+ * Normalizza una data di import in YYYY-MM-DD, oppure null se il valore non è
+ * una data. Accetta ISO (anche con ora), anno-mese, GG/MM/AAAA, GG-MM-AAAA,
+ * anno a due cifre e seriali Excel. I formati giorno/mese sono letti come date
+ * italiane: «01/04/2024» → 2024-04-01, così Postgres (DateStyle MDY) non li
+ * interpreta come 4 gennaio.
+ */
+export function normalizeImportDate(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null
+
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null
+    return toIsoDate(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate())
+  }
+
+  if (typeof value === 'number') {
+    return excelSerialNumberToIso(value)
+  }
+
+  const str = String(value).trim()
+  if (str === '') return null
+
+  const isoLike = parseIsoLikeDate(str)
+  if (isoLike) {
+    const [year, month, day] = isoLike.split('-').map(Number)
+    return toIsoDate(year, month, day)
+  }
+
+  const eu = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})(?:[\sT].*)?$/)
+  if (eu) {
+    const day = Number(eu[1])
+    const month = Number(eu[2])
+    let year = Number(eu[3])
+    if (eu[3].length === 2) year = year > 50 ? 1900 + year : 2000 + year
+    return toIsoDate(year, month, day)
+  }
+
+  if (/^\d+(\.\d+)?$/.test(str)) {
+    const serial = Number(str)
+    // Un anno a quattro cifre (2024) non è un seriale Excel.
+    if (serial >= 10000 && serial <= 100000) return excelSerialNumberToIso(serial)
+  }
+
+  return null
+}
+
 /** Campi template di testo su cui la riparazione dei caratteri è automatica. */
 export const TEXT_REPAIR_FIELDS: ReadonlySet<string> = new Set([
   'titolo', 'titolo_originale', 'titolo_episodio', 'titolo_episodio_originale',
@@ -588,7 +651,7 @@ const RESCUE_TIME_FIELDS: ReadonlySet<string> = new Set(['ora_inizio', 'ora_fine
 export function rescueDateTimeTransform(field: string, transformed: unknown, raw: unknown): unknown {
   if (transformed !== null && transformed !== undefined && transformed !== '') return transformed
   if (raw === null || raw === undefined || raw === '') return transformed
-  if (RESCUE_DATE_FIELDS.has(field)) return parseIsoLikeDate(raw) ?? transformed
+  if (RESCUE_DATE_FIELDS.has(field)) return normalizeImportDate(raw) ?? transformed
   if (RESCUE_TIME_FIELDS.has(field)) return parseTimeValue(raw) ?? transformed
   return transformed
 }

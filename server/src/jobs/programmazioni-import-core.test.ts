@@ -325,6 +325,56 @@ describe('programmazioni import — date, orari e «à» finale (PLEX e Sky, nov
     assert.deepEqual(titoli, ['I padroni della città', 'Allegri becchini... arriva Trinità', 'BÃCH'])
   })
 
+  it('normalizza data_inizio GG/MM/AAAA anche senza trasformazione nel mapping salvato', () => {
+    const mapping = { data_inizio: 'data_inizio', data_fine: 'data_fine', titolo: 'titolo' }
+    const [row] = apply(
+      [{ data_inizio: '01/04/2024', data_fine: '30/04/2024', titolo: 'INFINITY' }],
+      mapping,
+    )
+    assert.equal(row.data_inizio, '2024-04-01')
+    assert.equal(row.data_fine, '2024-04-30')
+  })
+
+  it('accetta ISO e seriali Excel sulle colonne data', () => {
+    const mapping = { data_inizio: 'data_inizio', titolo: 'titolo' }
+    assert.equal(apply([{ data_inizio: '2024-04-01', titolo: 'X' }], mapping)[0].data_inizio, '2024-04-01')
+    assert.equal(apply([{ data_inizio: 45383, titolo: 'X' }], mapping)[0].data_inizio, '2024-04-01')
+  })
+
+  it('salta le intestazioni ripetute con SALES_START_PERIOD e non le inserisce', () => {
+    const mapping = { data_inizio: 'data_inizio', titolo: 'titolo' }
+    const payloads = apply(
+      [
+        { data_inizio: '01/04/2024', titolo: 'Film vero' },
+        { data_inizio: 'SALES_START_PERIOD', titolo: 'TITOLO ITALIANO' },
+      ],
+      mapping,
+    )
+    assert.equal(payloads.length, 1)
+    assert.equal(payloads[0].titolo, 'Film vero')
+    assert.equal(payloads[0].data_inizio, '2024-04-01')
+  })
+
+  it('registra riga e valore quando una data non è valida', () => {
+    const invalidDates: Array<{ riga: number; campo: string; valore: string }> = []
+    buildProgrammazioniPayloads(
+      [{ data_inizio: 'non-una-data', titolo: 'Film' }],
+      {
+        kind: 'apply_existing',
+        mapping: {
+          version: 1,
+          colonne_rilevate: ['data_inizio', 'titolo'],
+          ultimo_upload: null,
+          mapping: { data_inizio: 'data_inizio', titolo: 'titolo' },
+        },
+      },
+      ctx,
+      490,
+      { invalidDates },
+    )
+    assert.deepEqual(invalidDates, [{ riga: 491, campo: 'data_inizio', valore: 'non-una-data' }])
+  })
+
   it('segnala date e orari presenti nel file ma non riconosciuti', () => {
     const unparsed: UnparsedValuesCollector = {}
     const [row] = apply(

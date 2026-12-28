@@ -758,9 +758,17 @@ export default function ProgrammazioniPage() {
           }
         } else {
           applyUploadJobSnapshot(job, fallbackTotal)
-          if (campagna?.stato === 'uploading' && (job.stato === 'error' || job.stato === 'cancelled' || job.stato === 'completed')) {
+          if (
+            campagna &&
+            campagna.stato !== 'individuata' &&
+            campagna.stato !== 'in_corso' &&
+            campagna.stato !== 'deleting' &&
+            (job.stato === 'error' || job.stato === 'cancelled' || (campagna.stato === 'uploading' && job.stato === 'completed'))
+          ) {
             const nextStatus = job.stato === 'completed' ? 'in_review' : 'error'
-            void updateCampagnaStatus(campagna.id, nextStatus)
+            if (campagna.stato !== nextStatus) {
+              void updateCampagnaStatus(campagna.id, nextStatus)
+            }
             setCampagne(prev => prev.map(c => (
               c.id === campagna.id ? { ...c, stato: nextStatus } : c
             )))

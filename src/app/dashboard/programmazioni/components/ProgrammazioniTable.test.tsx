@@ -115,6 +115,31 @@ describe('ProgrammazioniTable', () => {
     expect(onSelectionChange).toHaveBeenCalled()
   })
 
+  it('shows the upload job error even when the campaign is back in review', () => {
+    renderTable({
+      campagne: [{ ...campagna, stato: 'in_review', programmazioni_count: 0 }],
+      uploadJobMap: {
+        'campagna-1': {
+          id: 'job-1',
+          campagna_programmazione_id: 'campagna-1',
+          stato: 'error',
+          fase: 'error',
+          righe_totali: 10,
+          righe_processate: 0,
+          righe_inserite: 0,
+          righe_duplicate_saltate: 0,
+          current_chunk: 1,
+          total_chunks: 1,
+          error: 'Caricamento non riuscito: 1 data non valida. riga 491, campo data_inizio: valore non valido «SALES_START_PERIOD». Usa il formato GG/MM/AAAA oppure AAAA-MM-GG.',
+          quality_report: null,
+        },
+      },
+    })
+
+    expect(screen.getAllByText(/SALES_START_PERIOD/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/riga 491/).length).toBeGreaterThan(0)
+  })
+
   it('does not navigate when toggling a row checkbox', () => {
     const onSelectionChange = jest.fn()
     renderTable({

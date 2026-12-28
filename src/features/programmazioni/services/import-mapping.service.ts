@@ -465,6 +465,7 @@ export function applyMapping(
 
   const result: ProgrammazionePayload[] = []
   for (const row of rows) {
+    if (isRepeatedHeaderRow(row)) continue
     const payload: any = {
       campagna_programmazione_id: context.campagnaProgrammazioneId,
       emittente_id: context.emittenteId,
@@ -553,6 +554,7 @@ export function applyMappingWithTransforms(
 
   const result: ProgrammazionePayload[] = []
   for (const row of rows) {
+    if (isRepeatedHeaderRow(row)) continue
     const payload: any = {
       campagna_programmazione_id: context.campagnaProgrammazioneId,
       emittente_id: context.emittenteId,
@@ -595,6 +597,35 @@ export function applyMappingWithTransforms(
     result.push(payload as ProgrammazionePayload)
   }
   return result
+}
+
+const REPEATED_HEADER_TOKENS = new Set([
+  'sales_start_period',
+  'sales_end_period',
+  'retail_price',
+  'sales_count',
+  'tipologia_desc',
+  'titolo italiano',
+  'data_inizio',
+  'data_fine',
+  'data_trasmissione',
+  'titolo',
+  'title',
+])
+
+/** Intestazioni ripetute in mezzo al file (es. SALES_START_PERIOD nella colonna data). */
+export function isRepeatedHeaderRow(row: Record<string, unknown>): boolean {
+  let keyMatches = 0
+  let headerTokenHits = 0
+  for (const [key, value] of Object.entries(row)) {
+    if (value === null || value === undefined || value === '') continue
+    const text = String(value).trim()
+    const lowered = text.toLowerCase()
+    if (lowered === key.trim().toLowerCase()) keyMatches += 1
+    if (lowered === 'sales_start_period' || lowered === 'sales_end_period') return true
+    if (REPEATED_HEADER_TOKENS.has(lowered)) headerTokenHits += 1
+  }
+  return keyMatches >= 2 || headerTokenHits >= 2
 }
 
 // ============================================
@@ -677,6 +708,7 @@ export function buildLegacyPayload(
 ): ProgrammazionePayload[] {
   const result: ProgrammazionePayload[] = []
   for (const row of rows) {
+    if (isRepeatedHeaderRow(row)) continue
     const payload: any = {
       campagna_programmazione_id: context.campagnaProgrammazioneId,
       emittente_id: context.emittenteId,

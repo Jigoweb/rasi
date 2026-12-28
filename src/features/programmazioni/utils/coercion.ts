@@ -3,7 +3,7 @@
  * Estratto da page.tsx per condividere la logica con import-mapping.service.
  */
 
-import { parseIsoLikeDate, parseTimeValue, repairMojibake, TEXT_REPAIR_FIELDS } from './transforms'
+import { normalizeImportDate, parseTimeValue, repairMojibake, TEXT_REPAIR_FIELDS } from './transforms'
 
 /**
  * Normalizza una chiave colonna (lowercase + trim).
@@ -80,46 +80,13 @@ export function yearMonthToFirstDay(value: unknown): string | null {
 }
 
 /**
- * Valida una data in formati comuni (ISO, anno-mese, DD/MM/YY, DD/MM/YYYY, DD-MM-YY, DD-MM-YYYY)
+ * Valida una data in formati comuni (ISO, anno-mese, DD/MM/YY, DD/MM/YYYY, DD-MM-YY, DD-MM-YYYY, seriale Excel)
  * e la normalizza a YYYY-MM-DD. Anni <=50 → 2000+, >50 → 1900+.
+ * Valori non riconosciuti (es. intestazioni ripetute) non vengono inoltrati al DB.
  */
 export function validateDate(dateStr: any): string | undefined {
-  if (!dateStr) return undefined
-  const str = String(dateStr).trim()
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str
-
-  // ISO anche con l'ora (celle data+ora Excel) e anno-mese.
-  const isoLike = parseIsoLikeDate(str)
-  if (isoLike) return isoLike
-
-  const yearMonth = yearMonthToFirstDay(str)
-  if (yearMonth) return yearMonth
-
-  const slashMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/)
-  if (slashMatch) {
-    const day = slashMatch[1].padStart(2, '0')
-    const month = slashMatch[2].padStart(2, '0')
-    let year = slashMatch[3]
-    if (year.length === 2) {
-      const yearNum = parseInt(year)
-      year = yearNum > 50 ? `19${year}` : `20${year}`
-    }
-    return `${year}-${month}-${day}`
-  }
-
-  const dashMatch = str.match(/^(\d{1,2})-(\d{1,2})-(\d{2,4})$/)
-  if (dashMatch) {
-    const day = dashMatch[1].padStart(2, '0')
-    const month = dashMatch[2].padStart(2, '0')
-    let year = dashMatch[3]
-    if (year.length === 2) {
-      const yearNum = parseInt(year)
-      year = yearNum > 50 ? `19${year}` : `20${year}`
-    }
-    return `${year}-${month}-${day}`
-  }
-
-  return str
+  if (dateStr === null || dateStr === undefined || dateStr === '') return undefined
+  return normalizeImportDate(dateStr) ?? undefined
 }
 
 /**

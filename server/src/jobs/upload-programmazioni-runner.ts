@@ -1,7 +1,9 @@
 import { supabaseService } from '../supabase.js'
 import {
   buildProgrammazioniPayloads,
+  formatInvalidDateIssues,
   parseProgrammazioniFile,
+  type InvalidDateIssue,
   type ProgrammazioneImportPayload,
   type UnparsedValuesCollector,
   type UploadMappingSnapshot,
@@ -94,6 +96,24 @@ export function isTransientChunkError(error: unknown): boolean {
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
+export function formatUploadInsertError(chunkNumber: number, error: unknown): string {
+  const raw = error instanceof Error
+    ? error.message
+    : String((error as { message?: unknown })?.message ?? error)
+  return `blocco ${chunkNumber}: ${formatUploadJobError(raw)}`
+}
+
+export function formatUploadJobError(message: string): string {
+  const dateMatch = message.match(/invalid input syntax for type date:\s*"([^"]*)"/i)
+  if (dateMatch) {
+    return `Caricamento non riuscito: data non valida «${dateMatch[1]}». Controlla le colonne data_inizio, data_fine e data_trasmissione e usa GG/MM/AAAA oppure AAAA-MM-GG.`
+  }
+  if (/invalid input syntax for type/i.test(message)) {
+    return `Caricamento non riuscito: un valore del file non è nel formato atteso dal database (${message}).`
+  }
+  return message
+}
+
 /**
  * Inserisce un blocco ritentando sugli errori transitori. È sicuro ripetere:
  * ogni riga ha import_row_uid deterministico e l'upsert ignora i duplicati,
@@ -158,6 +178,25 @@ export async function runUploadProgrammazioniJob(opts: RunUploadOptions): Promis
     let righeDuplicateSaltate = 0
     const qualityPayloads: ProgrammazioneImportPayload[] = []
     const unparsed: UnparsedValuesCollector = {}
+    const invalidDates: InvalidDateIssue[] = []
+
+    for (let offset = 0; offset < rows.length; offset += chunkSize) {
+      const chunk = rows.slice(offset, offset + chunkSize)
+      buildProgrammazioniPayloads(
+        chunk,
+        mappingSnapshot,
+        {
+          campagnaProgrammazioneId: campagneProgrammazioneId,
+          emittenteId,
+        },
+        offset + 1,
+        { invalidDates }
+      )
+    }
+
+    if (invalidDates.length > 0) {
+      throw new Error(formatInvalidDateIssues(invalidDates))
+    }
 
     for (let offset = 0; offset < rows.length; offset += chunkSize) {
       const chunk = rows.slice(offset, offset + chunkSize)
@@ -184,7 +223,7 @@ export async function runUploadProgrammazioniJob(opts: RunUploadOptions): Promis
           righeInserite += insertedExact ?? attempted
           righeDuplicateSaltate += duplicateSkippedExact ?? 0
         } catch (error: any) {
-          throw new Error(`insert chunk ${offset / chunkSize + 1}: ${error.message}`)
+          throw new Error(formatUploadInsertError(offset / chunkSize + 1, error))
         }
       }
 
@@ -210,7 +249,7 @@ export async function runUploadProgrammazioniJob(opts: RunUploadOptions): Promis
     // a «Correggi dati dal file» senza doverlo ricaricare.
   } catch (error: any) {
     try {
-      await releaseLock(campagneProgrammazioneId, userId, 'in_review')
+      await releaseLock(campagneProgrammazioneId, userId, 'error')
     } catch {
       /* best effort */
     }
@@ -218,7 +257,7 @@ export async function runUploadProgrammazioniJob(opts: RunUploadOptions): Promis
     await patchUploadJob(jobId, {
       stato: 'error',
       fase: 'error',
-      error: error.message || 'Errore inatteso upload programmazioni',
+      error: formatUploadJobError(error?.message || 'Errore inatteso upload programmazioni'),
     })
     await removeUploadedFile(storagePath)
   }

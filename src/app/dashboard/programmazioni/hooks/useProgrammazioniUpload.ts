@@ -25,6 +25,7 @@ import {
   uploadProgrammazioniFileToStorage,
 } from '@/features/programmazioni/services/programmazioni-upload-worker.service'
 import { getErrorMessage, notifyError } from '@/shared/lib/toast'
+import { formatUploadJobError } from '@/features/programmazioni/utils/upload-error'
 import { getIndividuazioneRuntimeMode } from '@/features/campagne-individuazione/services/campagne-individuazione.service'
 import { applyDurataDaOrari } from '@/features/programmazioni/utils/durata-da-orari'
 
@@ -93,14 +94,14 @@ export function useProgrammazioniUpload({
   const applyUploadJobSnapshot = (job: UploadJobSnapshot, fallbackTotal = 0) => {
     if (job.stato === 'completed') {
       updateCampagne(prev => prev.map(c => (
-        c.id === job.campagna_programmazione_id ? { ...c, stato: 'in_review' } : c
+        c.id === job.campagna_programmazione_id ? { ...c, stato: 'in_review', last_error: undefined } : c
       )))
       clearUploadProgress(job.campagna_programmazione_id)
       return
     }
 
     if (job.stato === 'error' || job.stato === 'cancelled') {
-      const errorMessage = job.error || 'Upload programmazioni terminato con errore'
+      const errorMessage = formatUploadJobError(job.error)
       updateCampagne(prev => prev.map(c => (
         c.id === job.campagna_programmazione_id
           ? { ...c, stato: 'error', last_error: errorMessage }
@@ -143,8 +144,12 @@ export function useProgrammazioniUpload({
 
       if (result.job) {
         applyUploadJobSnapshot(result.job, fallbackTotal)
+        notifyError('Caricamento dati non riuscito', formatUploadJobError(result.job.error || result.error))
+        void refreshCampagne()
       } else {
-        setUploadError(result.error || 'Errore polling upload programmazioni')
+        const pollingError = formatUploadJobError(result.error || 'Errore polling upload programmazioni')
+        setUploadError(pollingError)
+        notifyError('Caricamento dati non riuscito', pollingError)
         clearUploadProgress(job.campagna_programmazione_id)
       }
     })
